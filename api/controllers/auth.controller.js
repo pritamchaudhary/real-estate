@@ -26,6 +26,7 @@ export const signup = async (req, res, next) => {
 
 export const signin = async (req, res, next) => {
   const { email, password } = req.body;
+  if (!email || !password) return next(errorHandler(400, "Email and password are required."));
   try {
     const validUser = await User.findOne({ email });
     if (!validUser) return next(errorHandler(404, "User not found!"));
@@ -45,7 +46,12 @@ export const signin = async (req, res, next) => {
 export const google = async (req, res, next) => {
   try {
     if (!req.body.idToken) return next(errorHandler(400, "Google sign-in token is required."));
-    const verified = await getAuth().verifyIdToken(req.body.idToken);
+    let verified;
+    try {
+      verified = await getAuth().verifyIdToken(req.body.idToken);
+    } catch {
+      return next(errorHandler(401, "Google sign-in could not be verified."));
+    }
     if (!verified.email || !verified.email_verified) return next(errorHandler(401, "A verified Google email is required."));
     const user = await User.findOne({ email: verified.email });
     if (user) {

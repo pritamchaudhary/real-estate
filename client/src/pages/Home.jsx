@@ -33,5 +33,3 @@ export default function Home() {
     <section className="cta-section"><div className="container cta-inner"><div><span className="eyebrow">HAVE A PLACE TO SHARE?</span><h2>Your next tenant or buyer is looking.</h2><p>Create a listing and give your property the attention it deserves.</p></div><Link className="button button-primary" to="/create-listing">List your property <FiArrowRight /></Link></div></section>
   </main>;
 }
-
-\n
