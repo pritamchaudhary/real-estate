@@ -1,7 +1,11 @@
 import { combineReducers, configureStore } from '@reduxjs/toolkit';
 import userReducer from './user/userSlice';
 import {persistReducer, persistStore} from 'redux-persist';
-import storage from 'redux-persist/lib/storage';
+import storageModule from 'redux-persist/lib/storage';
+
+// redux-persist is CommonJS; newer Vite versions can expose its default export
+// as a nested property rather than the storage adapter itself.
+const storage = storageModule.default ?? storageModule;
 
 const rootReducer = combineReducers({user: userReducer});
 
