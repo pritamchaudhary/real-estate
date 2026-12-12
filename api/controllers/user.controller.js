@@ -13,25 +13,22 @@ export const updateUser = async (req, res, next) => {
   if (req.user.id !== req.params.id)
     return next(errorHandler(401, "You can only update your own account!"));
   try {
-    if (req.body.password) {
-      req.body.password = bcryptjs.hashSync(req.body.password, 10);
-    }
-
-    const updateUser = await User.findByIdAndUpdate(
+    const username = String(req.body.username || '').trim();
+    const email = String(req.body.email || '').trim().toLowerCase();
+    if (username.length < 2 || !/^\S+@\S+\.\S+$/.test(email))
+      return next(errorHandler(400, 'Enter a valid name and email address.'));
+    if (req.body.password && (typeof req.body.password !== 'string' || req.body.password.length < 8))
+      return next(errorHandler(400, 'Password must be at least 8 characters.'));
+    const updates = { username, email };
+    if (req.body.password) updates.password = bcryptjs.hashSync(req.body.password, 10);
+    if (req.body.avatar) updates.avatar = req.body.avatar;
+    const updatedUser = await User.findByIdAndUpdate(
       req.params.id,
-      {
-        $set: {
-          username: req.body.username,
-          email: req.body.email,
-          password: req.body.password,
-          avatar: req.body.avatar,
-        },
-      },
-      { new: true }
+      { $set: updates },
+      { new: true, runValidators: true }
     );
-
-    const { password, ...rest } = updateUser._doc;
-
+    if (!updatedUser) return next(errorHandler(404, 'Account not found.'));
+    const { password: _password, ...rest } = updatedUser._doc;
     res.status(200).json(rest);
   } catch (error) {
     next(error);
@@ -52,15 +49,18 @@ export const deleteUser = async (req, res, next) => {
 };
 
 export const getUserListings = async (req, res, next) => {
-  if (req.user.id === req.params.id) {
-    try {
-      const listings = await Listing.find({ userRef: req.params.id });
-      res.status(200).json(listings);
-    } catch (error) {
-      next(error);
-    }
-  } else {
+  if (req.user.id !== req.params.id) {
     return next(errorHandler(401, "You can only view your own listings!"));
+  }
+  return getMyListings(req, res, next);
+};
+
+export const getMyListings = async (req, res, next) => {
+  try {
+    const listings = await Listing.find({ userRef: req.user.id }).sort({ createdAt: -1 });
+    return res.status(200).json(listings);
+  } catch (error) {
+    next(error);
   }
 };
 

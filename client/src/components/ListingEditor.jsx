@@ -1,0 +1,99 @@
+import { useEffect, useRef, useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import { FiArrowLeft, FiImage, FiMapPin, FiUploadCloud, FiX } from 'react-icons/fi';
+import { uploadImage } from '../utils/uploadImage';
+
+const initial = { imageUrls: [], name: '', description: '', address: '', type: 'sale', bedrooms: 1, bathrooms: 1, regularPrice: '', discountPrice: '', offer: false, parking: false, furnished: false, isIllustrative: false };
+
+/* eslint-disable react/prop-types */
+export default function ListingEditor({ mode, listingId }) {
+  const navigate = useNavigate();
+  const fileRef = useRef(null);
+  const [form, setForm] = useState(initial);
+  const [files, setFiles] = useState([]);
+  const [loading, setLoading] = useState(mode === 'edit');
+  const [uploading, setUploading] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
+  const [imageError, setImageError] = useState('');
+
+  useEffect(() => {
+    if (mode !== 'edit') return;
+    const controller = new AbortController();
+    fetch(`/api/listing/get/${listingId}`, { signal: controller.signal })
+      .then(async (response) => { const data = await response.json(); if (!response.ok) throw new Error(data.message || 'Listing could not be loaded.'); return data; })
+      .then(setForm)
+      .catch((cause) => { if (cause.name !== 'AbortError') setError(cause.message); })
+      .finally(() => { if (!controller.signal.aborted) setLoading(false); });
+    return () => controller.abort();
+  }, [listingId, mode]);
+
+  const setField = (name, value) => setForm((current) => ({ ...current, [name]: value }));
+  const uploadSelected = async () => {
+    setImageError('');
+    const incoming = Array.from(files);
+    const existingCount = form.isIllustrative ? 0 : form.imageUrls.length;
+    if (!incoming.length) return setImageError('Choose at least one image first.');
+    if (incoming.length + existingCount > 6) return setImageError('A listing can have up to six images.');
+    setUploading(true);
+    const results = await Promise.allSettled(incoming.map(uploadImage));
+    const uploaded = results.filter((result) => result.status === 'fulfilled').map((result) => result.value);
+    const failed = results.find((result) => result.status === 'rejected');
+    if (uploaded.length) setForm((current) => ({ ...current, imageUrls: current.isIllustrative ? uploaded : [...current.imageUrls, ...uploaded], isIllustrative: false }));
+    if (failed) setImageError(failed.reason?.message || 'Some images could not be uploaded.');
+    setFiles([]);
+    if (fileRef.current) fileRef.current.value = '';
+    setUploading(false);
+  };
+
+  const save = async (event) => {
+    event.preventDefault();
+    setError('');
+    if (!form.imageUrls.length) return setError('Add at least one property image.');
+    if (Number(form.regularPrice) <= 0) return setError('Enter a price greater than zero.');
+    if (form.offer && (Number(form.discountPrice) <= 0 || Number(form.discountPrice) >= Number(form.regularPrice))) return setError('The offer price must be greater than zero and lower than the regular price.');
+    setSaving(true);
+    try {
+      const endpoint = mode === 'edit' ? `/api/listing/update/${listingId}` : '/api/listing/create';
+      const response = await fetch(endpoint, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...form, discountPrice: form.offer ? form.discountPrice : 0 }) });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.message || 'Could not save the listing.');
+      navigate(`/listing/${data._id}`);
+    } catch (cause) { setError(cause.message); setSaving(false); }
+  };
+
+  if (loading) return <main className="container section"><div className="state-panel">Loading your listing...</div></main>;
+  if (mode === 'edit' && error && !form._id) return <main className="container section"><div className="state-panel"><h2>Listing unavailable</h2><p>{error}</p><Link className="button button-primary" to="/profile">Back to my account</Link></div></main>;
+
+  return <main className="editor-page container">
+    <Link className="back-link" to={mode === 'edit' ? `/listing/${listingId}` : '/profile'}><FiArrowLeft /> Back</Link>
+    <div className="editor-heading"><span className="eyebrow">PRITAM ESTATE / YOUR PROPERTY</span><h1>{mode === 'edit' ? 'Make your listing shine.' : 'Showcase your property.'}</h1><p>Share the details buyers and renters need to picture their next move.</p></div>
+    <form className="editor-grid" onSubmit={save}>
+      <div className="editor-main">
+        <section className="editor-card"><div className="editor-card-title"><span className="editor-step">01</span><div><h2>The essentials</h2><p>Start with a clear name and a helpful description.</p></div></div>
+          <label className="form-field">Property title<input value={form.name} onChange={(e) => setField('name', e.target.value)} required minLength={6} maxLength={62} placeholder="e.g. Sunlit garden apartment" /></label>
+          <label className="form-field">Description<textarea value={form.description} onChange={(e) => setField('description', e.target.value)} required rows={5} placeholder="Describe the rooms, light, surroundings, and what makes this place special." /></label>
+          <label className="form-field">Address<span className="field-with-icon"><FiMapPin /><input value={form.address} onChange={(e) => setField('address', e.target.value)} required placeholder="Street, city, and neighborhood" /></span></label>
+        </section>
+        <section className="editor-card"><div className="editor-card-title"><span className="editor-step">02</span><div><h2>Property details</h2><p>Help people find the right fit.</p></div></div>
+          <fieldset className="editor-fieldset"><legend>Listing type</legend><div className="segmented-control"><label className={form.type === 'sale' ? 'selected' : ''}><input type="radio" name="type" checked={form.type === 'sale'} onChange={() => setField('type', 'sale')} /> For sale</label><label className={form.type === 'rent' ? 'selected' : ''}><input type="radio" name="type" checked={form.type === 'rent'} onChange={() => setField('type', 'rent')} /> For rent</label></div></fieldset>
+          <div className="form-pair"><label className="form-field">Bedrooms<input type="number" min="1" max="20" value={form.bedrooms} onChange={(e) => setField('bedrooms', e.target.value)} required /></label><label className="form-field">Bathrooms<input type="number" min="1" max="20" value={form.bathrooms} onChange={(e) => setField('bathrooms', e.target.value)} required /></label></div>
+          <div className="editor-options"><label><input type="checkbox" checked={form.parking} onChange={(e) => setField('parking', e.target.checked)} /> Parking available</label><label><input type="checkbox" checked={form.furnished} onChange={(e) => setField('furnished', e.target.checked)} /> Furnished</label></div>
+        </section>
+        <section className="editor-card"><div className="editor-card-title"><span className="editor-step">03</span><div><h2>Pricing</h2><p>Set an asking price that fits your property.</p></div></div>
+          <label className="form-field">{form.type === 'rent' ? 'Monthly rent (USD)' : 'Asking price (USD)'}<input type="number" min="1" max="100000000" value={form.regularPrice} onChange={(e) => setField('regularPrice', e.target.value)} required placeholder="e.g. 2500" /></label>
+          <label className="editor-check"><input type="checkbox" checked={form.offer} onChange={(e) => setField('offer', e.target.checked)} /> Add a special offer</label>
+          {form.offer && <label className="form-field">Offer price (USD)<input type="number" min="1" max="100000000" value={form.discountPrice} onChange={(e) => setField('discountPrice', e.target.value)} required placeholder="Lower than the asking price" /></label>}
+        </section>
+      </div>
+      <aside className="editor-side"><section className="editor-card"><div className="editor-card-title"><span className="editor-step">04</span><div><h2>Photos</h2><p>The first photo becomes the cover.</p></div></div>
+        <div className="upload-zone"><FiUploadCloud /><strong>Add up to six photos</strong><span>JPG, PNG, WebP, AVIF, or GIF · 2 MB each</span><input ref={fileRef} type="file" accept="image/jpeg,image/png,image/webp,image/avif,image/gif" multiple onChange={(e) => setFiles(e.target.files)} aria-label="Choose property photos" /><button className="button button-outline" type="button" disabled={uploading || !files.length} onClick={uploadSelected}>{uploading ? 'Uploading photos...' : `Upload ${files.length || ''} ${files.length === 1 ? 'photo' : 'photos'}`}</button></div>
+        {form.isIllustrative && <p className="form-help">The current image is illustrative. Your new photos will replace it.</p>}
+        {imageError && <p className="form-error" role="alert">{imageError}</p>}
+        <div className="uploaded-grid">{form.imageUrls.map((url, index) => <div className="uploaded-image" key={`${url}-${index}`}><img src={url} alt={`Property photo ${index + 1}`} onError={(e) => { e.currentTarget.src = '/property-placeholder.svg'; }} />{index === 0 && <span>Cover</span>}<button type="button" aria-label={`Remove photo ${index + 1}`} onClick={() => setForm((current) => ({ ...current, imageUrls: current.imageUrls.filter((_, i) => i !== index) }))}><FiX /></button></div>)}</div>
+        {!form.imageUrls.length && <div className="photo-empty"><FiImage /> Your photos will appear here</div>}
+      </section>
+      <div className="editor-submit"><p>Review your details before publishing. You can edit them later.</p>{error && <p className="form-error" role="alert">{error}</p>}<button className="button button-primary" type="submit" disabled={saving || uploading}>{saving ? 'Saving listing...' : mode === 'edit' ? 'Save changes' : 'Publish listing'}</button></div></aside>
+    </form>
+  </main>;
+}

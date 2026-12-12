@@ -1,0 +1,28 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            client/package-lock.json
+      - name: Install, build, and check lockfiles
+        run: npm run build
+      - name: Lint client
+        run: npm run lint --prefix client
+      - name: Check server syntax
+        run: find api -name '*.js' -print0 | xargs -0 -n1 node --check

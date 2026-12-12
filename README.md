@@ -1,6 +1,6 @@
 # Pritam Estate
 
-A real estate marketplace for browsing, posting, and contacting owners about homes for sale or rent. React and Vite power the client; Express and MongoDB power the API. Images use Cloudinary, and Google sign-in uses Firebase Authentication.
+A real estate marketplace for browsing, saving, posting, and contacting owners about homes for sale or rent. React and Vite power the client; Express and MongoDB power the API. Images use Cloudinary, and Google sign-in uses Firebase Authentication. Saved homes are kept in the visitor's browser and need no account.
 
 ## Local development
 
@@ -42,7 +42,7 @@ The Firebase API key must be available during the frontend build because Vite em
 
 ## Render: combined service already at real-estate-k1p8.onrender.com
 
-The existing `https://real-estate-k1p8.onrender.com` serves both the older frontend HTML and `/api` from Express. If this is the public URL you want to keep, update that **existing Web Service** instead of creating a new one:
+The existing `https://real-estate-k1p8.onrender.com` serves the React app and `/api` from Express. Use that **existing Web Service** for the public URL:
 
 | Setting | Value |
 | --- | --- |
@@ -54,7 +54,7 @@ The existing `https://real-estate-k1p8.onrender.com` serves both the older front
 
 The separate Static Site can remain untouched while you verify the updated Web Service. This approach uses one public URL and needs no frontend rewrite rules. The `render.yaml` file describes this setup for a **new** service; do not create a Blueprint from it for an existing service, because that could create an extra service.
 
-Render free web services sleep when idle, so API requests after inactivity can take roughly a minute. The static frontend remains available while the API wakes. New listing and profile images are stored in Cloudinary, not on Render's temporary filesystem, and listing data remains in MongoDB.
+Render free web services sleep when idle, so API requests after inactivity can take roughly a minute. New listing and profile images are stored in Cloudinary, not on Render's temporary filesystem, and listing data remains in MongoDB. The `/api/health` endpoint reports an unavailable database instead of showing a healthy deploy when MongoDB is disconnected.
 
 ## Images
 
@@ -65,6 +65,8 @@ The source illustrations are in `assets/representative/`; their Cloudinary URLs 
 Cloudinary's API secret belongs only in the server environment and local `.env`, never in `client/.env` or a `VITE_*` variable.
 
 ## Checks
+
+GitHub Actions runs the production build, frontend lint, and server syntax checks for pull requests and commits to `main`. It needs no production secrets. After merging, set the existing Render service's **Settings → Auto-Deploy** to **After CI Checks Pass** so Render deploys only a passing commit. Render's Git connection handles deployment; a separate deploy key or GitHub deployment action is unnecessary. Keep Render's health check at `/api/health`.
 
 ```bash
 npm run build
