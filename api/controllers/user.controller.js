@@ -3,6 +3,7 @@ import User from "../models/user.model.js";
 import { errorHandler } from "../utils/error.js";
 import bcryptjs from "bcryptjs";
 import Inquiry from '../models/inquiry.model.js';
+import AiUsage from '../models/aiUsage.model.js';
 
 export const test = (req, res) => {
   res.json({
@@ -42,6 +43,7 @@ export const deleteUser = async (req, res, next) => {
   try {
     await Listing.deleteMany({ userRef: req.params.id });
     await Inquiry.deleteMany({ $or: [{ ownerRef: req.params.id }, { buyerRef: req.params.id }] });
+    await AiUsage.deleteMany({ userRef: req.params.id });
     await User.findByIdAndDelete(req.params.id);
     res.clearCookie("access_token");
     res.status(200).json("User has been deleted!");

@@ -24,5 +24,7 @@ jobs:
         run: npm run build
       - name: Lint client
         run: npm run lint --prefix client
+      - name: Test server behavior
+        run: npm test
       - name: Check server syntax
         run: find api -name '*.js' -print0 | xargs -0 -n1 node --check

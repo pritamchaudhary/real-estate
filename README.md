@@ -6,6 +6,8 @@ Owners can set a listing to available, pending, or sold/rented, upload an option
 
 Listing owners choose USD, INR, GBP, or EUR when entering prices. Existing records still display as USD until their owners edit them. Search requires a selected currency for price filters and price sorting so unrelated currencies are not compared directly. The representative images for older listings remain labeled as illustrations and should be replaced with actual property photos by their owners.
 
+The optional AI writing assistant drafts listing descriptions from owner-entered facts for review; it never publishes automatically. To enable it, set `AI_PROVIDER` to `nvidia` or `anthropic`, set `AI_MODEL` to a model ID available to your account, and set **only** the matching server-side `NVIDIA_API_KEY` or `ANTHROPIC_API_KEY` in the Render Web Service environment. Do not put AI keys in the Static Site, `client/.env`, or a `VITE_*` variable. With no AI configuration, the writing assistant stays hidden. The API allows three drafts per account per UTC day and refunds a draft if the provider fails. Set a spend limit with your provider as an additional cost safeguard.
+
 ## Local development
 
 Use Node 24 (the version in `.node-version`). Copy `.env.example` to `.env` and `client/.env.example` to `client/.env`, then supply your MongoDB connection string, JWT secret, Cloudinary cloud name, API key and API secret, and Firebase web API key. Keep `.env` out of Git. The Firebase project in `client/src/firebase.js` and the API's Firebase Admin setup is currently `real-estate-ccd60`; update both if you use your own project. Add your local and Render domains to Firebase Authentication's authorized domains for Google sign-in.

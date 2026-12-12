@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { FiArrowLeft, FiImage, FiMapPin, FiUploadCloud, FiX } from 'react-icons/fi';
+import { FiZap } from 'react-icons/fi';
 import { uploadImage } from '../utils/uploadImage';
 import { formatCurrency } from '../utils/formatCurrency';
 
@@ -19,6 +20,19 @@ export default function ListingEditor({ mode, listingId }) {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [imageError, setImageError] = useState('');
+  const [aiEnabled, setAiEnabled] = useState(false);
+  const [aiDraft, setAiDraft] = useState('');
+  const [aiError, setAiError] = useState('');
+  const [drafting, setDrafting] = useState(false);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    fetch('/api/ai/status', { signal: controller.signal })
+      .then((response) => response.ok ? response.json() : { enabled: false })
+      .then((data) => setAiEnabled(data.enabled === true))
+      .catch(() => {});
+    return () => controller.abort();
+  }, []);
 
   useEffect(() => {
     if (mode !== 'edit') return;
@@ -59,6 +73,17 @@ export default function ListingEditor({ mode, listingId }) {
     finally { setFloorPlanUploading(false); if (floorPlanRef.current) floorPlanRef.current.value = ''; }
   };
 
+  const draftWithAi = async () => {
+    setAiError(''); setAiDraft(''); setDrafting(true);
+    try {
+      const response = await fetch('/api/ai/listing-description', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(form) });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.message || 'Could not draft a description.');
+      setAiDraft(data.draft);
+    } catch (cause) { setAiError(cause.message); }
+    finally { setDrafting(false); }
+  };
+
   const save = async (event) => {
     event.preventDefault();
     setError('');
@@ -86,6 +111,7 @@ export default function ListingEditor({ mode, listingId }) {
         <section className="editor-card"><div className="editor-card-title"><span className="editor-step">01</span><div><h2>The essentials</h2><p>Start with a clear name and a helpful description.</p></div></div>
           <label className="form-field">Property title<input value={form.name} onChange={(e) => setField('name', e.target.value)} required minLength={6} maxLength={62} placeholder="e.g. Sunlit garden apartment" /></label>
           <label className="form-field">Description<textarea value={form.description} onChange={(e) => setField('description', e.target.value)} required rows={5} placeholder="Describe the rooms, light, surroundings, and what makes this place special." /></label>
+          {aiEnabled && <div className="ai-editor"><div className="ai-editor-head"><FiZap /><div><strong>Writing assistant</strong><p>Draft a polished description from the facts you enter. Your details are sent to the selected AI provider.</p></div></div><button className="button button-outline" type="button" onClick={draftWithAi} disabled={drafting || form.name.trim().length < 6 || form.description.trim().length < 20 || form.address.trim().length < 3}>{drafting ? 'Drafting...' : 'Improve description with AI'}</button><p className="form-help">Add a title, address, and at least 20 characters of notes first. Three drafts per day.</p>{aiError && <p className="form-error" role="alert">{aiError}</p>}{aiDraft && <div className="ai-draft" role="region" aria-label="Suggested description"><strong>Suggested draft</strong><p>{aiDraft}</p><p className="form-help">Review every claim. The draft is not published until you accept it and save the listing.</p><div><button type="button" className="button button-primary" onClick={() => { setField('description', aiDraft); setAiDraft(''); }}>Use this draft</button><button type="button" className="button button-outline" onClick={() => setAiDraft('')}>Discard</button></div></div>}</div>}
           <label className="form-field">Address<span className="field-with-icon"><FiMapPin /><input value={form.address} onChange={(e) => setField('address', e.target.value)} required placeholder="Street, city, and neighborhood" /></span></label>
         </section>
         <section className="editor-card"><div className="editor-card-title"><span className="editor-step">02</span><div><h2>Property details</h2><p>Help people find the right fit.</p></div></div>
