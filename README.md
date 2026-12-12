@@ -4,7 +4,7 @@ A real estate marketplace for browsing, posting, and contacting owners about hom
 
 ## Local development
 
-Use Node 20 or later. Copy `.env.example` to `.env` and `client/.env.example` to `client/.env`, then supply your MongoDB connection string, JWT secret, and Firebase web API key. The Firebase project in `client/src/firebase.js` and the API's Firebase Admin setup is currently `real-estate-ccd60`; update both if you use your own project. Add your local and Render domains to Firebase Authentication's authorized domains for Google sign-in.
+Use Node 24 (the version in `.node-version`). Copy `.env.example` to `.env` and `client/.env.example` to `client/.env`, then supply your MongoDB connection string, JWT secret, and Firebase web API key. The Firebase project in `client/src/firebase.js` and the API's Firebase Admin setup is currently `real-estate-ccd60`; update both if you use your own project. Add your local and Render domains to Firebase Authentication's authorized domains for Google sign-in.
 
 ```bash
 npm ci
@@ -25,6 +25,8 @@ The app runs as one Render web service, serving the Vite build and API from Expr
 - Start command: `npm start`
 - Health check: `/api/health`
 - Environment: `NODE_ENV=production`, `MONGO`, `JWT_SECRET`, and `VITE_FIREBASE_API_KEY`
+
+The repo pins Node 24 in `.node-version`. If the existing Render service has a `NODE_VERSION` environment variable, set it to `24.24.0` because that setting takes precedence.
 
 The `render.yaml` Blueprint provides the same setup for a **new** service. Using it with an existing manually configured service can create another service; update the existing service's settings instead. The Firebase API key must be present at **build time** because Vite embeds it into the client bundle. Keep `MONGO` and `JWT_SECRET` in Render environment settings, never in Git. Set the Render deployment branch to the branch you intend to publish after reviewing it.
 
