@@ -1,80 +1,28 @@
-import { FaSearch } from "react-icons/fa";
-import { Link, useNavigate } from "react-router-dom";
-import { useSelector } from "react-redux";
-import { useEffect, useState } from "react";
+import { useState } from 'react';
+import { Link, NavLink, useNavigate } from 'react-router-dom';
+import { useSelector } from 'react-redux';
+import { FiMenu, FiSearch, FiX } from 'react-icons/fi';
 
-function Header() {
+export default function Header() {
   const { currentUser } = useSelector((state) => state.user);
-  const [searchTerm, setSearchTerm] = useState("");
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [searchTerm, setSearchTerm] = useState('');
   const navigate = useNavigate();
-
-  const handleSubmit = (e) => {
-    e.preventDefault();
-    const urlParams = new URLSearchParams(window.location.search);
-    urlParams.set("searchTerm", searchTerm);
-    const searchQuery = urlParams.toString();
-    navigate(`/search?${searchQuery}`);
+  const search = (event) => {
+    event.preventDefault();
+    navigate('/search?searchTerm=' + encodeURIComponent(searchTerm.trim()));
+    setMenuOpen(false);
   };
-
-  useEffect(() => {
-    const urlParams = new URLSearchParams(location.search);
-    const searchTermFromUrl = urlParams.get("searchTerm");
-    if (searchTermFromUrl) {
-      setSearchTerm(searchTermFromUrl);
-    }
-  }, [location.search]);
-
-  return (
-    <header className="bg-slate-200 shadow-md">
-      <div className="flex justify-between items-center max-w-6xl mx-auto p-3">
-        <Link to="/">
-          <h1 className="font-bold text-sm sm:text-xl flex flex-wrap">
-            <span className="text-slate-500">Pritam</span>
-            <span className="text-slate-700">Estate</span>
-          </h1>
-        </Link>
-        <form
-          onSubmit={handleSubmit}
-          className="bg-slate-100 p-3 rounded-lg flex items-center"
-        >
-          <input
-            type="text"
-            placeholder="Search..."
-            className="bg-transparent focus:outline-none w-24 sm:w-64"
-            value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
-          />
-          <button>
-            <FaSearch className="text-slate-600" />
-          </button>
-        </form>
-        <ul className="flex gap-4">
-          <Link to="/">
-            <li className="hidden sm:inline text-slate-700 hover:underline">
-              Home
-            </li>
-          </Link>
-          <Link to="/about">
-            <li className="hidden sm:inline text-slate-700 hover:underline">
-              About
-            </li>
-          </Link>
-
-          <Link to="/profile">
-            {currentUser ? (
-              <img
-                className="rounded-full h-7 w-7 object-cover"
-                src={currentUser.avatar}
-                alt="profile"
-              />
-            ) : (
-              <li className="text-slate-700 hover:underline">SignIn</li>
-            )}
-          </Link>
-        </ul>
-      </div>
-    </header>
-  );
+  return <header className="site-header"><div className="site-header-inner container">
+    <Link to="/" className="brand" onClick={() => setMenuOpen(false)} aria-label="Pritam Estate home"><span className="brand-mark">P<span>.</span></span><span>pritam<span className="brand-accent">estate</span></span></Link>
+    <nav className={'main-nav ' + (menuOpen ? 'is-open' : '')} aria-label="Main navigation">
+      <NavLink to="/" end onClick={() => setMenuOpen(false)}>Home</NavLink>
+      <NavLink to="/search?type=sale" onClick={() => setMenuOpen(false)}>Buy</NavLink>
+      <NavLink to="/search?type=rent" onClick={() => setMenuOpen(false)}>Rent</NavLink>
+      <NavLink to="/about" onClick={() => setMenuOpen(false)}>About</NavLink>
+      <form className="mobile-search" onSubmit={search}><input aria-label="Search properties" placeholder="Search properties" value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} /><button aria-label="Submit search"><FiSearch /></button></form>
+      <Link className="mobile-account" to={currentUser ? '/profile' : '/sign-in'} onClick={() => setMenuOpen(false)}>{currentUser ? 'My account' : 'Sign in'}</Link>
+    </nav>
+    <div className="header-actions"><form className="header-search" onSubmit={search}><FiSearch aria-hidden="true" /><input aria-label="Search properties" placeholder="Search properties..." value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} /></form><Link className="account-link" to={currentUser ? '/profile' : '/sign-in'}>{currentUser ? <><img src={currentUser.avatar} alt="" /> <span>My account</span></> : 'Sign in'}</Link><button className="menu-toggle" aria-label={menuOpen ? 'Close menu' : 'Open menu'} aria-expanded={menuOpen} onClick={() => setMenuOpen(!menuOpen)}>{menuOpen ? <FiX /> : <FiMenu />}</button></div>
+  </div></header>;
 }
-
-export default Header;

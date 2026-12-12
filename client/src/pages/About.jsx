@@ -1,12 +1,6 @@
+import { Link } from 'react-router-dom';
+import { FiArrowRight, FiHome, FiSearch, FiMessageCircle } from 'react-icons/fi';
+
 export default function About() {
-  return (
-    <div className='py-20 px-4 max-w-6xl mx-auto'>
-      <h1 className='text-3xl font-bold mb-4 text-slate-800'>About Pritam Estate</h1>
-      <p className='mb-4 text-slate-700'>Pritam Estate is a leading real estate agency that specializes in helping clients buy, sell, and rent properties in the most desirable neighborhoods. Our team of experienced agents is dedicated to providing exceptional service and making the buying and selling process as smooth as possible.</p>
-      <p className='mb-4 text-slate-700'>
-      Our mission is to help our clients achieve their real estate goals by providing expert advice, personalized service, and a deep understanding of the local market. Whether you are looking to buy, sell, or rent a property, we are here to help you every step of the way.
-      </p>
-      <p className='mb-4 text-slate-700'>Our team of agents has a wealth of experience and knowledge in the real estate industry, and we are committed to providing the highest level of service to our clients. We believe that buying or selling a property should be an exciting and rewarding experience, and we are dedicated to making that a reality for each and every one of our clients.</p>
-    </div>
-  )
+  return <main><section className="page-banner"><div className="container"><span className="eyebrow">ABOUT PRITAM ESTATE</span><h1>Find your place in the world.</h1><p>A simpler way to explore homes, compare the details, and connect with the people who list them.</p></div></section><section className="section container about-grid"><div className="about-photo" role="img" aria-label="Beautiful contemporary home" /><div><span className="eyebrow">OUR APPROACH</span><h2>A home search that feels like a fresh start.</h2><p>Pritam Estate brings homes for sale and rent into one easy place to explore. Browse real listing details, narrow your options, and contact the person behind a property when it catches your eye.</p><p>Whether you are moving across town or opening a new chapter, the right place should be easier to find.</p><Link className="button button-primary" to="/search">Explore properties <FiArrowRight /></Link></div></section><section className="section about-values"><div className="container"><span className="eyebrow">HOW IT WORKS</span><h2>From browsing to belonging</h2><div className="feature-grid"><div><span className="feature-icon"><FiSearch /></span><h3>Find a fit</h3><p>Search by type, price, and features that matter to you.</p></div><div><span className="feature-icon"><FiHome /></span><h3>Explore the details</h3><p>See images and practical information in one clear view.</p></div><div><span className="feature-icon"><FiMessageCircle /></span><h3>Get in touch</h3><p>Connect directly with the listing owner to take the next step.</p></div></div></div></section></main>;
 }

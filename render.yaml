@@ -1,0 +1,17 @@
+services:
+  - type: web
+    name: pritam-estate
+    runtime: node
+    plan: free
+    buildCommand: npm ci && cd client && npm ci && npm run build
+    startCommand: npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: MONGO
+        sync: false
+      - key: JWT_SECRET
+        generateValue: true
+      - key: VITE_FIREBASE_API_KEY
+        sync: false

@@ -3,7 +3,7 @@ import { errorHandler } from "../utils/error.js";
 
 export const createListing = async (req, res, next) => {
   try {
-    const listing = await Listing.create(req.body);
+    const listing = await Listing.create({ ...req.body, userRef: req.user.id });
     return res.status(201).json(listing);
   } catch (error) {
     next(error);
@@ -39,8 +39,21 @@ export const updateListing = async (req, res, next) => {
   try {
     const updatedListing = await Listing.findByIdAndUpdate(
       req.params.id,
-      req.body,
-      { new: true }
+      { $set: {
+        name: req.body.name,
+        description: req.body.description,
+        address: req.body.address,
+        regularPrice: req.body.regularPrice,
+        discountPrice: req.body.discountPrice,
+        bedrooms: req.body.bedrooms,
+        bathrooms: req.body.bathrooms,
+        furnished: req.body.furnished,
+        parking: req.body.parking,
+        type: req.body.type,
+        offer: req.body.offer,
+        imageUrls: req.body.imageUrls,
+      } },
+      { new: true, runValidators: true }
     );
     res.status(200).json(updatedListing);
   } catch (error) {
@@ -62,8 +75,8 @@ export const getListing = async (req, res, next) => {
 
 export const getListings = async (req, res, next) => {
   try {
-    const limit = parseInt(req.query.limit) || 9;
-    const startIndex = parseInt(req.query.startIndex) || 0;
+    const limit = Math.min(Math.max(parseInt(req.query.limit, 10) || 9, 1), 30);
+    const startIndex = Math.max(parseInt(req.query.startIndex, 10) || 0, 0);
     let offer = req.query.offer;
 
     if (offer === undefined || offer === "false") {
@@ -88,19 +101,27 @@ export const getListings = async (req, res, next) => {
       type = { $in: ["sale", "rent"] };
     }
 
-    const searchTerm = req.query.searchTerm || "";
+    const searchTerm = String(req.query.searchTerm || "").slice(0, 100).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const sort = ["createdAt", "regularPrice"].includes(req.query.sort) ? req.query.sort : "createdAt";
+    const order = req.query.order === "asc" ? 1 : -1;
+    const minPrice = Number(req.query.minPrice);
+    const maxPrice = Number(req.query.maxPrice);
+    const priceFilter = {};
+    if (req.query.minPrice !== undefined && Number.isFinite(minPrice) && minPrice >= 0) priceFilter.$gte = minPrice;
+    if (req.query.maxPrice !== undefined && Number.isFinite(maxPrice) && maxPrice >= 0) priceFilter.$lte = maxPrice;
 
-    const sort = req.query.sort || "createAt";
-
-    const order = req.query.order || "desc";
-
-    const listings = await Listing.find({
-      name: { $regex: searchTerm, $options: "i" },
+    const filter = {
+      $or: [
+        { name: { $regex: searchTerm, $options: "i" } },
+        { address: { $regex: searchTerm, $options: "i" } },
+      ],
       offer,
       furnished,
       parking,
       type,
-    })
+    };
+    if (Object.keys(priceFilter).length) filter.regularPrice = priceFilter;
+    const listings = await Listing.find(filter)
       .sort({
         [sort]: order,
       })

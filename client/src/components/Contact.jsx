@@ -1,5 +1,5 @@
-import React, { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
+import { useEffect, useState } from "react";
+/* eslint-disable react/prop-types */
 
 export default function Contact({ listing }) {
   const [landlord, setLandlord] = useState(null);
@@ -40,12 +40,12 @@ export default function Contact({ listing }) {
             className="w-full border p-3 rounded-lg"
           ></textarea>
 
-          <Link
-            to={`mailto:${landlord.email}?suject=Regarding ${listing.name}&body=${message}`}
-            className="bg-slate-700 text-white text-center p-3 uppercase rounded-lg hover:opacity-95"
+          <a
+            href={`mailto:${landlord.email}?subject=${encodeURIComponent('Regarding ' + listing.name)}&body=${encodeURIComponent(message)}`}
+            className="button button-primary contact-button"
           >
             Send Message
-          </Link>
+          </a>
         </div>
       )}
     </>

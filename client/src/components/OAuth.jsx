@@ -13,15 +13,17 @@ function OAuth() {
             const auth = getAuth(app);
 
             const result = await signInWithPopup(auth, provider);
+            const idToken = await result.user.getIdToken();
             
             const res = await fetch('/api/auth/google', {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',
                 },
-                body: JSON.stringify({ name: result.user.displayName, email: result.user.email, photo: result.user.photoURL }),
+                body: JSON.stringify({ idToken }),
             })
             const data = await res.json();
+            if (!res.ok) throw new Error(data.message || 'Google sign-in failed');
             dispatch(signInSuccess(data));
             navigate('/');
             
