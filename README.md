@@ -47,7 +47,7 @@ The existing `https://real-estate-k1p8.onrender.com` serves both the older front
 | Setting | Value |
 | --- | --- |
 | Root Directory | Leave empty (repository root) |
-| Build Command | `npm ci && cd client && npm ci && npm run build` |
+| Build Command | `npm run build` (the script installs and builds `client`) |
 | Start Command | `npm start` |
 | Health Check | `/api/health` |
 | Environment | `MONGO`, `JWT_SECRET`, `NODE_ENV=production`, `VITE_FIREBASE_API_KEY` |
