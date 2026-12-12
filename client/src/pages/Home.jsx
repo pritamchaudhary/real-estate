@@ -1,155 +1,35 @@
-import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
-import { Swiper, SwiperSlide } from "swiper/react";
-import { Navigation } from "swiper/modules";
-import SwiperCore from "swiper";
-import "swiper/css/bundle";
-import ListingItem from "../components/ListingItem";
+import { useEffect, useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import { FiArrowRight, FiMapPin, FiSearch, FiShield, FiKey } from 'react-icons/fi';
+import ListingItem from '../components/ListingItem';
 
 export default function Home() {
-  const [offerListings, setOfferListings] = useState([]);
-  const [saleListings, setSaleListings] = useState([]);
-  const [rentListings, setRentListings] = useState([]);
-  SwiperCore.use([Navigation]);
-  console.log(offerListings);
+  const [listings, setListings] = useState([]);
+  const [status, setStatus] = useState('loading');
+  const [query, setQuery] = useState('');
+  const [type, setType] = useState('all');
+  const navigate = useNavigate();
   useEffect(() => {
-    const fetchOfferListings = async () => {
-      try {
-        const res = await fetch("/api/listing/get?offer=true&limit=4");
-        const data = await res.json();
-        setOfferListings(data);
-        fetchRentListings();
-      } catch (error) {
-        console.log(error);
-      }
-    };
-    const fetchRentListings = async () => {
-      try {
-        const res = await fetch("/api/listing/get?type=rent&limit=4");
-        const data = await res.json();
-        setRentListings(data);
-        fetchSaleListings();
-      } catch (error) {
-        console.log(error);
-      }
-    };
-
-    const fetchSaleListings = async () => {
-      try {
-        const res = await fetch("/api/listing/get?type=sale&limit=4");
-        const data = await res.json();
-        setSaleListings(data);
-      } catch (error) {
-        console.log(error);
-      }
-    };
-    fetchOfferListings();
+    const controller = new AbortController();
+    fetch('/api/listing/get?limit=6', { signal: controller.signal })
+      .then((res) => { if (!res.ok) throw new Error('Unable to load listings'); return res.json(); })
+      .then((data) => { setListings(data); setStatus('ready'); })
+      .catch((error) => { if (error.name !== 'AbortError') setStatus('error'); });
+    return () => controller.abort();
   }, []);
-  return (
-    <div>
-      {/* top */}
-      <div className="flex flex-col gap-6 p-28 px-3 max-w-6xl mx-auto">
-        <h1 className="text-slate-700 font-bold text-3xl lg:text-6xl">
-          Find your next <span className="text-slate-500">perfect</span>
-          <br />
-          place with ease
-        </h1>
-        <div className="text-gray-400 text-xs sm:text-sm">
-          Pritam Estate is the best place to find your next perfect place to
-          live.
-          <br />
-          We have a wide range of properties for you to choose from.
-        </div>
-        <Link
-          to={"/search"}
-          className="text-xs sm:text-sm text-blue-800 font-bold hover:underline"
-        >
-          Let's get started...
-        </Link>
-      </div>
-
-      {/* swiper */}
-      <Swiper navigation>
-        {offerListings &&
-          offerListings.length > 0 &&
-          offerListings.map((listing) => (
-            <SwiperSlide>
-              <div
-                style={{
-                  background: `url(${listing.imageUrls[0]}) center no-repeat`,
-                  backgroundSize: "cover",
-                }}
-                className="h-[500px]"
-                key={listing._id}
-              ></div>
-            </SwiperSlide>
-          ))}
-      </Swiper>
-
-      {/* listing results for offer, sale and rent */}
-
-      <div className="max-w-6xl mx-auto p-3 flex flex-col gap-8 my-10">
-        {offerListings && offerListings.length > 0 && (
-          <div className="">
-            <div className="my-3">
-              <h2 className="text-2xl font-semibold text-slate-600">
-                Recent offers
-              </h2>
-              <Link
-                className="text-sm text-blue-800 hover:underline"
-                to={"/search?offer=true"}
-              >
-                Show more offers
-              </Link>
-            </div>
-            <div className="flex flex-wrap gap-4">
-              {offerListings.map((listing) => (
-                <ListingItem listing={listing} key={listing._id} />
-              ))}
-            </div>
-          </div>
-        )}
-        {rentListings && rentListings.length > 0 && (
-          <div className="">
-            <div className="my-3">
-              <h2 className="text-2xl font-semibold text-slate-600">
-                Recent places for rent
-              </h2>
-              <Link
-                className="text-sm text-blue-800 hover:underline"
-                to={"/search?type=rent"}
-              >
-                Show more places for rent
-              </Link>
-            </div>
-            <div className="flex flex-wrap gap-4">
-              {rentListings.map((listing) => (
-                <ListingItem listing={listing} key={listing._id} />
-              ))}
-            </div>
-          </div>
-        )}
-        {saleListings && saleListings.length > 0 && (
-          <div className="">
-            <div className="my-3">
-              <h2 className="text-2xl font-semibold text-slate-600">
-                Recent places for sale
-              </h2>
-              <Link
-                className="text-sm text-blue-800 hover:underline"
-                to={"/search?type=sale"}
-              >
-                Show more places for sale
-              </Link>
-            </div>
-            <div className="flex flex-wrap gap-4">
-              {saleListings.map((listing) => (
-                <ListingItem listing={listing} key={listing._id} />
-              ))}
-            </div>
-          </div>
-        )}
-      </div>
-    </div>
-  );
+  const handleSearch = (event) => {
+    event.preventDefault();
+    const params = new URLSearchParams();
+    if (query.trim()) params.set('searchTerm', query.trim());
+    if (type !== 'all') params.set('type', type);
+    navigate('/search?' + params.toString());
+  };
+  return <main>
+    <section className="hero"><div className="hero-shade" /><div className="container hero-content"><div className="hero-copy"><span className="eyebrow hero-eyebrow">A better way to find home</span><h1>Find a place<br />to call <em>yours.</em></h1><p>Explore homes for sale and rent, compare the details that matter, and connect directly with the people behind each listing.</p><form className="hero-search" onSubmit={handleSearch}><label className="search-field"><span>Location or keyword</span><div><FiMapPin aria-hidden="true" /><input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="City, neighborhood, or property" /></div></label><label className="search-field search-type"><span>I&apos;m looking to</span><select value={type} onChange={(e) => setType(e.target.value)}><option value="all">Buy or rent</option><option value="sale">Buy a home</option><option value="rent">Rent a home</option></select></label><button className="button button-primary hero-search-button"><FiSearch aria-hidden="true" /> Search homes</button></form><div className="hero-quick-links"><span>Explore:</span><Link to="/search?type=sale">Homes for sale <FiArrowRight /></Link><Link to="/search?type=rent">Places to rent <FiArrowRight /></Link></div></div></div></section>
+    <section className="intro-strip"><div className="container intro-grid"><div><span className="eyebrow">WELCOME TO PRITAM ESTATE</span><h2>Good places. Better beginnings.</h2></div><p>Whether you are looking for your first apartment or your next family home, start with clear listings and a search designed around you.</p></div></section>
+    <section className="section container"><div className="section-heading"><div><span className="eyebrow">THE LATEST SPACES</span><h2>Explore featured homes</h2><p>Fresh listings to help you picture what comes next.</p></div><Link className="text-link" to="/search">View all properties <FiArrowRight /></Link></div>{status === 'loading' && <div className="state-panel">Finding the latest homes...</div>}{status === 'error' && <div className="state-panel">Listings could not be loaded right now. <Link to="/search">Try searching</Link>.</div>}{status === 'ready' && (listings.length ? <div className="property-grid">{listings.map((listing) => <ListingItem listing={listing} key={listing._id} />)}</div> : <div className="state-panel"><h3>New homes are on their way</h3><p>There are no listings yet. Have a property to share?</p><Link className="button button-primary" to="/create-listing">Create a listing</Link></div>)}</section>
+    <section className="pathways"><div className="container pathway-grid"><div className="pathway-card pathway-buy"><span className="eyebrow">FIND YOUR NEXT ADDRESS</span><h2>Make room for<br />what’s next.</h2><p>Browse places for sale, with the details you need in one place.</p><Link className="button button-light" to="/search?type=sale">Explore homes for sale <FiArrowRight /></Link></div><div className="pathway-card pathway-rent"><span className="eyebrow">FLEXIBILITY FEELS GOOD</span><h2>Settle in on<br />your terms.</h2><p>Find rentals that fit the way you live today.</p><Link className="button button-light" to="/search?type=rent">Explore rentals <FiArrowRight /></Link></div></div></section>
+    <section className="section container why-section"><div className="section-heading"><div><span className="eyebrow">SIMPLE FROM THE START</span><h2>Everything you need to move forward</h2></div></div><div className="feature-grid"><div><span className="feature-icon"><FiSearch /></span><h3>Search with purpose</h3><p>Filter by price, property type, and features to focus on homes that fit.</p></div><div><span className="feature-icon"><FiShield /></span><h3>See the full picture</h3><p>Review photos, location, and practical details before you reach out.</p></div><div><span className="feature-icon"><FiKey /></span><h3>Connect directly</h3><p>Message the person behind a listing when you are ready to take the next step.</p></div></div></section>
+    <section className="cta-section"><div className="container cta-inner"><div><span className="eyebrow">HAVE A PLACE TO SHARE?</span><h2>Your next tenant or buyer is looking.</h2><p>Create a listing and give your property the attention it deserves.</p></div><Link className="button button-primary" to="/create-listing">List your property <FiArrowRight /></Link></div></section>
+  </main>;
 }

@@ -6,11 +6,9 @@ import {
 } from "firebase/storage";
 import { useEffect, useState } from "react";
 import { app } from "../firebase";
-import { useSelector } from "react-redux";
 import { useNavigate, useParams } from "react-router-dom";
 
 export default function UpdateListing() {
-  const { currentUser } = useSelector((state) => state.user);
   const navigate = useNavigate();
   const params = useParams();
   const [files, setFiles] = useState([]);
@@ -46,9 +44,9 @@ export default function UpdateListing() {
     };
 
     fetchListing();
-  }, []);
+  }, [params.listingId]);
 
-  const handleImageSubmit = (e) => {
+  const handleImageSubmit = () => {
     if (files.length > 0 && files.length + formData.imageUrls.length < 7) {
       setUploading(true);
       setImageUploadError(false);
@@ -66,7 +64,7 @@ export default function UpdateListing() {
           setImageUploadError(false);
           setUploading(false);
         })
-        .catch((err) => {
+        .catch(() => {
           setImageUploadError("Image upload failed (2 mb max per image)");
           setUploading(false);
         });
@@ -153,15 +151,13 @@ export default function UpdateListing() {
         headers: {
           "Content-Type": "application/json",
         },
-        body: JSON.stringify({
-          ...formData,
-          userRef: currentUser._id,
-        }),
+        body: JSON.stringify(formData),
       });
       const data = await res.json();
       setLoading(false);
-      if (data.success === false) {
+      if (!res.ok || data.success === false) {
         setError(data.message);
+        return;
       }
       navigate(`/listing/${data._id}`);
     } catch (error) {
@@ -171,9 +167,9 @@ export default function UpdateListing() {
   };
 
   return (
-    <main className="p-3 max-w-4xl mx-auto">
+    <main className="app-page p-3 max-w-4xl mx-auto">
       <h1 className="text-3xl font-semibold text-center my-7">
-        Create a Listing
+        Update listing
       </h1>
       <form onSubmit={handleSubmit} className="flex flex-col sm:flex-row gap-4">
         <div className="flex flex-col gap-4 flex-1">
@@ -188,9 +184,10 @@ export default function UpdateListing() {
             onChange={handleChange}
             value={formData.name}
           />
-          <input
-            type="text"
+          <textarea
             placeholder="Description"
+            aria-label="Property description"
+            rows="4"
             className="border p-3 rounded-lg"
             id="description"
             required
@@ -200,6 +197,7 @@ export default function UpdateListing() {
           <input
             type="text"
             placeholder="Address"
+            aria-label="Property address"
             className="border p-3 rounded-lg"
             id="address"
             required

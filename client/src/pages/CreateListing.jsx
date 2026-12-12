@@ -6,11 +6,9 @@ import {
 } from "firebase/storage";
 import { useState } from "react";
 import { app } from "../firebase";
-import { useSelector } from "react-redux";
 import { useNavigate } from "react-router-dom";
 
 export default function CreateListing() {
-  const { currentUser } = useSelector((state) => state.user);
   const navigate = useNavigate();
   const [files, setFiles] = useState([]);
   const [formData, setFormData] = useState({
@@ -32,9 +30,8 @@ export default function CreateListing() {
   const [error, setError] = useState(false);
   const [loading, setLoading] = useState(false);
 
-  console.log(formData);
 
-  const handleImageSubmit = (e) => {
+  const handleImageSubmit = () => {
     if (files.length > 0 && files.length + formData.imageUrls.length < 7) {
       setUploading(true);
       setImageUploadError(false);
@@ -52,7 +49,7 @@ export default function CreateListing() {
           setImageUploadError(false);
           setUploading(false);
         })
-        .catch((err) => {
+        .catch(() => {
           setImageUploadError("Image upload failed (2 mb max per image)");
           setUploading(false);
         });
@@ -134,20 +131,18 @@ export default function CreateListing() {
         return setError("Discount price must be lower than regular price");
       setLoading(true);
       setError(false);
-      const res = await fetch("api/listing/create", {
+      const res = await fetch("/api/listing/create", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
         },
-        body: JSON.stringify({
-          ...formData,
-          userRef: currentUser._id,
-        }),
+        body: JSON.stringify(formData),
       });
       const data = await res.json();
       setLoading(false);
-      if (data.success === false) {
+      if (!res.ok || data.success === false) {
         setError(data.message);
+        return;
       }
       navigate(`/listing/${data._id}`);
     } catch (error) {
@@ -157,9 +152,9 @@ export default function CreateListing() {
   };
 
   return (
-    <main className="p-3 max-w-4xl mx-auto">
+    <main className="app-page p-3 max-w-4xl mx-auto">
       <h1 className="text-3xl font-semibold text-center my-7">
-        Create a Listing
+        Create a listing
       </h1>
       <form onSubmit={handleSubmit} className="flex flex-col sm:flex-row gap-4">
         <div className="flex flex-col gap-4 flex-1">
@@ -174,9 +169,10 @@ export default function CreateListing() {
             onChange={handleChange}
             value={formData.name}
           />
-          <input
-            type="text"
+          <textarea
             placeholder="Description"
+            aria-label="Property description"
+            rows="4"
             className="border p-3 rounded-lg"
             id="description"
             required
@@ -186,6 +182,7 @@ export default function CreateListing() {
           <input
             type="text"
             placeholder="Address"
+            aria-label="Property address"
             className="border p-3 rounded-lg"
             id="address"
             required

@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import OAuth from "../components/OAuth";
 
@@ -43,29 +43,39 @@ function SignUp() {
   };
 
   return (
-    <div className="p-3 max-w-lg mx-auto">
+    <div className="app-page p-3 max-w-lg mx-auto">
       <h1 className="text-3xl text-center font-semibold my-7">Sign Up</h1>
       <form onSubmit={handleSubmit} className="flex flex-col gap-4">
         <input
           type="text"
+          aria-label="Username"
+          autoComplete="username"
           placeholder="Username"
           className="border p-3 rounded-lg"
           id="username"
           onChange={handleChange}
+          required
         />
         <input
           type="email"
+          aria-label="Email address"
+          autoComplete="email"
           placeholder="Email"
           className="border p-3 rounded-lg"
           id="email"
           onChange={handleChange}
+          required
         />
         <input
           type="password"
+          aria-label="Password"
+          autoComplete="new-password"
           placeholder="Password"
           className="border p-3 rounded-lg"
           id="password"
           onChange={handleChange}
+          required
+          minLength={8}
         />
 
         <button

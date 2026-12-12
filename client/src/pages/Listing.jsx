@@ -1,150 +1,35 @@
-import { useEffect, useState } from "react";
-import { useParams } from "react-router-dom";
-import { Swiper, SwiperSlide } from "swiper/react";
-import SwiperCore from "swiper";
-import { useSelector } from "react-redux";
-import { Navigation } from "swiper/modules";
-import "swiper/css/bundle";
-import {
-  FaBath,
-  FaBed,
-  FaChair,
-  FaMapMarkedAlt,
-  FaMapMarkerAlt,
-  FaParking,
-  FaShare,
-} from "react-icons/fa";
-import Contact from "../components/Contact";
+import { useEffect, useState } from 'react';
+import { Link, useParams } from 'react-router-dom';
+import { useSelector } from 'react-redux';
+import { FiArrowLeft, FiMapPin, FiShare2, FiCheck } from 'react-icons/fi';
+import { FaBath, FaBed, FaChair, FaParking } from 'react-icons/fa';
+import Contact from '../components/Contact';
+import { formatPrice } from '../utils/formatPrice';
 
 export default function Listing() {
-  SwiperCore.use([Navigation]);
+  const { listingId } = useParams();
+  const { currentUser } = useSelector((state) => state.user);
   const [listing, setListing] = useState(null);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState(false);
+  const [status, setStatus] = useState('loading');
+  const [activeImage, setActiveImage] = useState(0);
   const [copied, setCopied] = useState(false);
   const [contact, setContact] = useState(false);
-  const params = useParams();
-  const { currentUser } = useSelector((state) => state.user);
   useEffect(() => {
-    const fetchListing = async () => {
-      try {
-        setLoading(true);
-        const res = await fetch(`/api/listing/get/${params.listingId}`);
-        const data = await res.json();
-        if (data.success === false) {
-          setError(true);
-          setLoading(false);
-          return;
-        }
-        setListing(data);
-        setLoading(false);
-        setError(false);
-      } catch (error) {
-        setError(true);
-        setLoading(false);
-      }
-    };
-    fetchListing();
-  }, [params.listingId]);
-
-  return (
-    <main>
-      {loading && <p className="text-center my-7 text-2xl">Loading...</p>}
-      {error && (
-        <p className="text-center my-7 text-2xl">Something went wrong!</p>
-      )}
-      {listing && !loading && !error && (
-        <div>
-          <Swiper navigation>
-            {listing.imageUrls.map((url) => (
-              <SwiperSlide key={url}>
-                <div
-                  className="h-[550px]"
-                  style={{
-                    background: `url(${url}) center no-repeat`,
-                    backgroundSize: "cover",
-                  }}
-                ></div>
-              </SwiperSlide>
-            ))}
-          </Swiper>
-          <div className="fixed top-[13%] right-[3%] z-10 border rounded-full w-12 h-12 flex justify-center items-center bg-slate-100 cursor-pointer">
-            <FaShare
-              className="text-slate-500"
-              onClick={() => {
-                navigator.clipboard.writeText(window.location.href);
-                setCopied(true);
-                setTimeout(() => {
-                  setCopied(false);
-                }, 2000);
-              }}
-            />
-          </div>
-          {copied && (
-            <p className="fixed top-[23%] right-[5%] z-10 rounded-md bg-slate-100 p-2">
-              Link copied!
-            </p>
-          )}
-          <div className="flex flex-col max-w-4xl mx-auto p-3 my-7 gap-4">
-            <p className="text-2xl font-semibold">
-              {listing.name} - ${" "}
-              {listing.offer
-                ? listing.discountPrice.toLocaleString("en-US")
-                : listing.regularPrice.toLocaleString("en-US")}
-              {listing.type === "rent" && " / month"}
-            </p>
-            <p className="flex items-center mt-6 gap-2 text-slate-600  text-sm">
-              <FaMapMarkerAlt className="text-green-700" />
-              {listing.address}
-            </p>
-            <div className="flex gap-4">
-              <p className="bg-red-900 w-full max-w-[200px] text-white text-center p-1 rounded-md">
-                {listing.type === "rent" ? "For Rent" : "For Sale"}
-              </p>
-              {listing.offer && (
-                <p className="bg-green-900 w-full max-w-[200px] text-white text-center p-1 rounded-md">
-                  ${+listing.regularPrice - +listing.discountPrice} OFF
-                </p>
-              )}
-            </div>
-            <p className="text-slate-800">
-              <span className="font-semibold text-black">Description - </span>
-              {listing.description}
-            </p>
-            <ul className="text-green-900 font-semibold text-sm flex flex-wrap items-center gap-4 sm:gap-6">
-              <li className="flex items-center gap-1 whitespace-nowrap ">
-                <FaBed className="text-lg" />
-                {listing.bedrooms > 1
-                  ? `${listing.bedrooms} beds `
-                  : `${listing.bedrooms} bed `}
-              </li>
-              <li className="flex items-center gap-1 whitespace-nowrap ">
-                <FaBath className="text-lg" />
-                {listing.bathrooms > 1
-                  ? `${listing.bathrooms} baths `
-                  : `${listing.bathrooms} bath `}
-              </li>
-              <li className="flex items-center gap-1 whitespace-nowrap ">
-                <FaParking className="text-lg" />
-                {listing.parking ? "Parking spot" : "No Parking"}
-              </li>
-              <li className="flex items-center gap-1 whitespace-nowrap ">
-                <FaChair className="text-lg" />
-                {listing.furnished ? "Furnished" : "Unfurnished"}
-              </li>
-            </ul>
-            {currentUser && listing.userRef !== currentUser._id && !contact && (
-              <button
-                onClick={() => setContact(true)}
-                className="bg-slate-700 text-white rounded-lg uppercase hover:opacity-95 p-3"
-              >
-                Contact landlord
-              </button>
-            )}
-            {contact && <Contact listing={listing} />}
-          </div>
-        </div>
-      )}
-    </main>
-  );
+    const controller = new AbortController();
+    fetch('/api/listing/get/' + listingId, { signal: controller.signal })
+      .then((res) => { if (!res.ok) throw new Error('Listing unavailable'); return res.json(); })
+      .then((data) => { setListing(data); setStatus('ready'); })
+      .catch((error) => { if (error.name !== 'AbortError') setStatus('error'); });
+    return () => controller.abort();
+  }, [listingId]);
+  const share = async () => {
+    try { await navigator.clipboard.writeText(window.location.href); setCopied(true); setTimeout(() => setCopied(false), 2500); } catch { setCopied(false); }
+  };
+  if (status === 'loading') return <main className="container section"><div className="state-panel">Loading property details...</div></main>;
+  if (status === 'error') return <main className="container section"><div className="state-panel"><h2>Property unavailable</h2><p>This listing could not be loaded.</p><Link className="button button-primary" to="/search">Browse properties</Link></div></main>;
+  const images = listing.imageUrls?.length ? listing.imageUrls : ['/property-placeholder.svg'];
+  return <main className="listing-page container"><Link className="back-link" to="/search"><FiArrowLeft /> Back to properties</Link><div className="listing-heading"><div><span className="eyebrow">PROPERTY DETAILS</span><h1>{listing.name}</h1><p><FiMapPin /> {listing.address}</p></div><button className="share-button" onClick={share}><FiShare2 /> {copied ? 'Link copied' : 'Share property'}</button></div>
+    <div className="listing-gallery"><img className="listing-main-image" src={images[activeImage]} alt={listing.name + ' photo ' + (activeImage + 1)} onError={(e) => { e.currentTarget.src = '/property-placeholder.svg'; }} />{images.length > 1 && <div className="listing-thumbnails">{images.map((url, index) => <button key={url + index} className={index === activeImage ? 'active' : ''} onClick={() => setActiveImage(index)} aria-label={'View photo ' + (index + 1)}><img src={url} alt="" /></button>)}</div>}</div>
+    <div className="listing-content"><div className="listing-body"><div className="listing-badges"><span>For {listing.type === 'rent' ? 'rent' : 'sale'}</span>{listing.offer && <span>Special offer</span>}</div><h2>About this home</h2><p>{listing.description}</p><h2>Property features</h2><div className="listing-features"><span><FaBed /> {listing.bedrooms} {listing.bedrooms === 1 ? 'bedroom' : 'bedrooms'}</span><span><FaBath /> {listing.bathrooms} {listing.bathrooms === 1 ? 'bathroom' : 'bathrooms'}</span><span><FaParking /> {listing.parking ? 'Parking available' : 'No parking'}</span><span><FaChair /> {listing.furnished ? 'Furnished' : 'Unfurnished'}</span></div></div><aside className="listing-sidebar"><span className="eyebrow">ASKING PRICE</span><div className="listing-price">{formatPrice(listing)}{listing.type === 'rent' && <small> / month</small>}</div>{listing.offer && <p className="previous-price">Previously ${Number(listing.regularPrice).toLocaleString('en-US')}</p>}<div className="listing-sidebar-line"><FiCheck /> Details provided by the listing owner</div>{currentUser && listing.userRef !== currentUser._id ? <>{!contact && <button className="button button-primary contact-button" onClick={() => setContact(true)}>Contact listing owner</button>}{contact && <Contact listing={listing} />}</> : !currentUser ? <Link className="button button-primary contact-button" to="/sign-in">Sign in to contact owner</Link> : <Link className="button button-primary contact-button" to={'/update-listing/' + listing._id}>Edit your listing</Link>}</aside></div>
+  </main>;
 }

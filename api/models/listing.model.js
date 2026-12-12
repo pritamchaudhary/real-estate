@@ -17,18 +17,22 @@ const listingSchema = new mongoose.Schema(
     regularPrice: {
       type: Number,
       required: true,
+      min: 0,
     },
     discountPrice: {
       type: Number,
       required: true,
+      min: 0,
     },
     bathrooms: {
       type: Number,
       required: true,
+      min: 1,
     },
     bedrooms: {
       type: Number,
       required: true,
+      min: 1,
     },
     furnished: {
       type: Boolean,
@@ -41,6 +45,7 @@ const listingSchema = new mongoose.Schema(
     type: {
       type: String,
       required: true,
+      enum: ["sale", "rent"],
     },
     offer: {
       type: Boolean,
@@ -49,6 +54,7 @@ const listingSchema = new mongoose.Schema(
     imageUrls: {
       type: Array,
       required: true,
+      validate: (images) => images.length > 0 && images.length <= 6,
     },
     userRef: {
       type: String,
