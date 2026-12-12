@@ -40,7 +40,19 @@ Replace the backend hostname with your actual backend service URL. The first rul
 
 The Firebase API key must be available during the frontend build because Vite embeds it into the bundle. Add the frontend domain to Firebase Authentication's authorized domains for Google sign-in. Keep `MONGO` and `JWT_SECRET` only in the backend service's environment settings. The repo's `.node-version` pins the backend to Node 24; an existing `NODE_VERSION` setting overrides that file, so set it to `24.24.0` if present.
 
-The `render.yaml` file describes an optional **new single-service** deployment. Do not create a Blueprint from it for your existing two-service setup, because that could create an extra service. The backend can also serve the Vite build if you later choose to combine them.
+## Render: combined service already at real-estate-k1p8.onrender.com
+
+The existing `https://real-estate-k1p8.onrender.com` serves both the older frontend HTML and `/api` from Express. If this is the public URL you want to keep, update that **existing Web Service** instead of creating a new one:
+
+| Setting | Value |
+| --- | --- |
+| Root Directory | Leave empty (repository root) |
+| Build Command | `npm ci && cd client && npm ci && npm run build` |
+| Start Command | `npm start` |
+| Health Check | `/api/health` |
+| Environment | `MONGO`, `JWT_SECRET`, `NODE_ENV=production`, `VITE_FIREBASE_API_KEY` |
+
+The separate Static Site can remain untouched while you verify the updated Web Service. This approach uses one public URL and needs no frontend rewrite rules. The `render.yaml` file describes this setup for a **new** service; do not create a Blueprint from it for an existing service, because that could create an extra service.
 
 Render free web services sleep when idle, so API requests after inactivity can take roughly a minute. The static frontend remains available while the API wakes. Listing images live in Firebase Storage and data in MongoDB, so they persist across backend restarts.
 
