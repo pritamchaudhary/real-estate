@@ -17,15 +17,30 @@ export default function Profile() {
   const [error, setError] = useState('');
   const [listings, setListings] = useState([]);
   const [listingsStatus, setListingsStatus] = useState('loading');
+  const [listingsError, setListingsError] = useState('');
+  const [retryListings, setRetryListings] = useState(0);
 
   useEffect(() => {
     const controller = new AbortController();
-    fetch(`/api/user/listings/${currentUser._id}`, { signal: controller.signal })
-      .then(async (response) => { const data = await response.json(); if (!response.ok) throw new Error(data.message || 'Could not load listings.'); return data; })
-      .then((data) => { setListings(data); setListingsStatus('ready'); })
-      .catch((cause) => { if (cause.name !== 'AbortError') setListingsStatus('error'); });
+    setListingsStatus('loading');
+    setListingsError('');
+    fetch('/api/user/my-listings', { signal: controller.signal })
+      .then(async (response) => {
+        if (response.status === 401 || response.status === 403) {
+          navigate('/sign-in', { state: { from: '/profile', sessionExpired: true }, replace: true });
+          dispatch(signOutUserSuccess());
+          return null;
+        }
+        if (!response.ok) {
+          const data = await response.json().catch(() => ({}));
+          throw new Error(data.message || 'Could not load listings. Please try again.');
+        }
+        return response.json();
+      })
+      .then((data) => { if (data) { setListings(data); setListingsStatus('ready'); } })
+      .catch((cause) => { if (cause.name !== 'AbortError') { setListingsError(cause.message || 'Could not load listings.'); setListingsStatus('error'); } });
     return () => controller.abort();
-  }, [currentUser._id]);
+  }, [currentUser._id, dispatch, navigate, retryListings]);
 
   const changeAvatar = async (file) => {
     if (!file) return;
@@ -94,7 +109,7 @@ export default function Profile() {
       </form><div className="account-secondary"><button type="button" onClick={signOut}><FiLogOut /> Sign out</button><button type="button" className="danger" onClick={deleteAccount}><FiTrash2 /> Delete account</button></div>
     </section><section className="account-card account-listings"><div className="account-listings-head"><div><h2>Your listings</h2><p className="account-subtitle">Manage the homes you have shared.</p></div><span>{listings.length}</span></div>
       {listingsStatus === 'loading' && <div className="account-empty">Loading your listings...</div>}
-      {listingsStatus === 'error' && <div className="account-empty">Listings could not be loaded. Please refresh this page.</div>}
+      {listingsStatus === 'error' && <div className="account-empty" role="alert"><strong>Listings could not be loaded</strong><p>{listingsError}</p><button className="button button-outline" type="button" onClick={() => setRetryListings((count) => count + 1)}>Try again</button></div>}
       {listingsStatus === 'ready' && !listings.length && <div className="account-empty"><strong>No properties yet</strong><p>Your first listing is just a few details away.</p><Link className="button button-outline" to="/create-listing">Create a listing <FiArrowRight /></Link></div>}
       {listingsStatus === 'ready' && listings.map((listing) => <article className="account-listing" key={listing._id}><Link to={`/listing/${listing._id}`} className="account-listing-image"><img src={listing.imageUrls?.[0] || '/property-placeholder.svg'} alt={listing.name} onError={(event) => { event.currentTarget.src = '/property-placeholder.svg'; }} /></Link><div><span className="account-listing-type">For {listing.type === 'sale' ? 'sale' : 'rent'}</span><Link to={`/listing/${listing._id}`} className="account-listing-name">{listing.name}</Link><p>{formatPrice(listing)}{listing.type === 'rent' ? ' / month' : ''}</p><div className="account-listing-actions"><Link to={`/update-listing/${listing._id}`}><FiEdit2 /> Edit</Link><button type="button" onClick={() => deleteListing(listing)}><FiTrash2 /> Delete</button></div></div></article>)}
     </section></div>

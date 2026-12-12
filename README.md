@@ -66,6 +66,8 @@ Cloudinary's API secret belongs only in the server environment and local `.env`,
 
 ## Checks
 
+GitHub Actions runs the production build, frontend lint, and server syntax checks for pull requests and commits to `main`. It needs no production secrets. After merging, set the existing Render service's **Settings → Auto-Deploy** to **After CI Checks Pass** so Render deploys only a passing commit. Render's Git connection handles deployment; a separate deploy key or GitHub deployment action is unnecessary. Keep Render's health check at `/api/health`.
+
 ```bash
 npm run build
 cd client && npm run lint
