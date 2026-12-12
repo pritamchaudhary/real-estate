@@ -3,7 +3,7 @@ services:
     name: pritam-estate
     runtime: node
     plan: free
-    buildCommand: npm ci && cd client && npm ci && npm run build
+    buildCommand: npm run build
     startCommand: npm start
     healthCheckPath: /api/health
     envVars:

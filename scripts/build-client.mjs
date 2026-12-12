@@ -7,12 +7,17 @@ if (!npmCli) {
   throw new Error('Run this build with npm run build.');
 }
 
-const clientDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'client');
+const projectDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const clientDir = path.join(projectDir, 'client');
 const { npm_config_allow_scripts: _allowScripts, npm_config_prefix: _prefix, ...cleanEnv } = process.env;
 
-for (const args of [['ci'], ['run', 'build']]) {
+for (const [cwd, args] of [
+  [projectDir, ['ci']],
+  [clientDir, ['ci', '--include=dev']],
+  [clientDir, ['run', 'build']],
+]) {
   const result = spawnSync(process.execPath, [npmCli, ...args], {
-    cwd: clientDir,
+    cwd,
     env: cleanEnv,
     stdio: 'inherit',
   });
