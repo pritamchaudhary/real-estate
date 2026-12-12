@@ -1,10 +1,10 @@
 # Pritam Estate
 
-A real estate marketplace for browsing, posting, and contacting owners about homes for sale or rent. React and Vite power the client; Express and MongoDB power the API. Images use Firebase Storage, and Google sign-in uses Firebase Authentication.
+A real estate marketplace for browsing, posting, and contacting owners about homes for sale or rent. React and Vite power the client; Express and MongoDB power the API. Images use Cloudinary, and Google sign-in uses Firebase Authentication.
 
 ## Local development
 
-Use Node 24 (the version in `.node-version`). Copy `.env.example` to `.env` and `client/.env.example` to `client/.env`, then supply your MongoDB connection string, JWT secret, and Firebase web API key. The Firebase project in `client/src/firebase.js` and the API's Firebase Admin setup is currently `real-estate-ccd60`; update both if you use your own project. Add your local and Render domains to Firebase Authentication's authorized domains for Google sign-in.
+Use Node 24 (the version in `.node-version`). Copy `.env.example` to `.env` and `client/.env.example` to `client/.env`, then supply your MongoDB connection string, JWT secret, Cloudinary cloud name, API key and API secret, and Firebase web API key. Keep `.env` out of Git. The Firebase project in `client/src/firebase.js` and the API's Firebase Admin setup is currently `real-estate-ccd60`; update both if you use your own project. Add your local and Render domains to Firebase Authentication's authorized domains for Google sign-in.
 
 ```bash
 npm ci
@@ -26,7 +26,7 @@ One GitHub repository can feed both Render services. Keep your existing frontend
 | Root Directory | `client` | Leave empty (repository root) |
 | Build Command | `npm ci && npm run build` | `npm ci` |
 | Publish Directory / Start Command | `dist` | `npm start` |
-| Environment | `VITE_FIREBASE_API_KEY`, `NODE_VERSION=24.24.0` | `MONGO`, `JWT_SECRET`, `NODE_ENV=production` |
+| Environment | `VITE_FIREBASE_API_KEY`, `NODE_VERSION=24.24.0` | `MONGO`, `JWT_SECRET`, `NODE_ENV=production`, `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET` |
 | Health Check | — | `/api/health` |
 
 The client uses relative `/api` requests and cookie-based sign-in. Add these **Rewrite** rules to the frontend Static Site in this order:
@@ -50,11 +50,21 @@ The existing `https://real-estate-k1p8.onrender.com` serves both the older front
 | Build Command | `npm run build` (the script installs the root and client dependencies, then builds the client) |
 | Start Command | `npm start` |
 | Health Check | `/api/health` |
-| Environment | `MONGO`, `JWT_SECRET`, `NODE_ENV=production`, `VITE_FIREBASE_API_KEY` |
+| Environment | `MONGO`, `JWT_SECRET`, `NODE_ENV=production`, `VITE_FIREBASE_API_KEY`, `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET` |
 
 The separate Static Site can remain untouched while you verify the updated Web Service. This approach uses one public URL and needs no frontend rewrite rules. The `render.yaml` file describes this setup for a **new** service; do not create a Blueprint from it for an existing service, because that could create an extra service.
 
-Render free web services sleep when idle, so API requests after inactivity can take roughly a minute. The static frontend remains available while the API wakes. Listing images live in Firebase Storage and data in MongoDB, so they persist across backend restarts.
+Render free web services sleep when idle, so API requests after inactivity can take roughly a minute. The static frontend remains available while the API wakes. New listing and profile images are stored in Cloudinary, not on Render's temporary filesystem, and listing data remains in MongoDB.
+
+## Move existing Firebase images
+
+Existing listing and profile URLs are not changed by deploying the new upload code. To migrate them, temporarily restore download access to the Firebase Storage bucket, set `MONGO` and all three `CLOUDINARY_*` variables in the local `.env`, then run:
+
+```bash
+npm run migrate:images
+```
+
+The script copies each Firebase image to Cloudinary and replaces its MongoDB URL only after the upload succeeds. It is safe to rerun for images that failed. Check every listing and profile image on the live site before disabling Firebase Storage access again. Cloudinary's API secret belongs only in the server environment and local `.env`, never in `client/.env` or a `VITE_*` variable.
 
 ## Checks
 

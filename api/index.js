@@ -5,6 +5,7 @@ import userRouter from './routes/user.route.js';
 import authRouter from './routes/auth.route.js'
 import cookieParser from 'cookie-parser';
 import listingRouter from './routes/listing.route.js';
+import uploadRouter from './routes/upload.route.js';
 import path from 'path';
 import { existsSync } from 'node:fs';
 dotenv.config();
@@ -30,6 +31,7 @@ app.listen(port, '0.0.0.0', () => {
 app.use("/api/user", userRouter);
 app.use("/api/auth", authRouter);
 app.use("/api/listing", listingRouter);
+app.use('/api/upload', uploadRouter);
 app.get('/api/health', (req, res) => res.status(200).json({ status: 'ok' }));
 app.use('/api', (req, res) => res.status(404).json({ success: false, message: 'API route not found' }));
 
@@ -42,8 +44,8 @@ if (existsSync(path.join(clientDist, 'index.html'))) {
 }
 
 app.use((err, req, res, next) => {
-    const statusCode = err.statusCode || (['ValidationError', 'CastError'].includes(err.name) ? 400 : 500);
-    const message = err.message || 'Internal Server Error';
+    const statusCode = err.code === 'LIMIT_FILE_SIZE' ? 413 : err.statusCode || (['ValidationError', 'CastError'].includes(err.name) ? 400 : 500);
+    const message = err.code === 'LIMIT_FILE_SIZE' ? 'Images must be under 2 MB.' : err.message || 'Internal Server Error';
     return res.status(statusCode).json({
         success: false,
         statusCode,
