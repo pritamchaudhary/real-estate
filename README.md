@@ -1,6 +1,6 @@
 # Pritam Estate
 
-A real estate marketplace for browsing, saving, posting, and contacting owners about homes for sale or rent. React and Vite power the client; Express and MongoDB power the API. Images use Cloudinary, and Google sign-in uses Firebase Authentication. Saved homes are kept in the visitor's browser and need no account.
+A real estate marketplace for browsing, saving, posting, and contacting owners about homes for sale or rent. React and Vite power the client; Express and MongoDB power the API. Images use Cloudinary, and Google sign-in uses Firebase Authentication. Guests can save homes in their browser. Signed-in users keep their shortlist in their account, and guest saves are imported when they sign in.
 
 Owners can set a listing to available, pending, or sold/rented, upload an optional floor plan image, and manage buyer inquiries in My Account. Listings marked sold or rented are omitted from the normal search, though their detail pages remain available to people with the link. The location button opens a map search for the owner-provided address; it is not a verified geocode. Inquiries are stored in MongoDB, visible to the owner, and answered by email. No email delivery provider is required.
 

@@ -5,6 +5,7 @@ import { signInSuccess } from '../redux/user/userSlice';
 import { useNavigate } from 'react-router-dom';
 import { useState } from 'react';
 import { FcGoogle } from 'react-icons/fc';
+import { mergeGuestSaved } from '../utils/savedListings';
 
 /* eslint-disable react/prop-types */
 function OAuth({ onError, redirectTo = '/profile' }) {
@@ -29,7 +30,7 @@ function OAuth({ onError, redirectTo = '/profile' }) {
             })
             const data = await res.json();
             if (!res.ok) throw new Error(data.message || 'Google sign-in failed');
-            dispatch(signInSuccess(data));
+            dispatch(signInSuccess(await mergeGuestSaved(data)));
             navigate(redirectTo);
             
         } catch (error) {

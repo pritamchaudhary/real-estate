@@ -4,6 +4,7 @@ import { errorHandler } from "../utils/error.js";
 import bcryptjs from "bcryptjs";
 import Inquiry from '../models/inquiry.model.js';
 import AiUsage from '../models/aiUsage.model.js';
+import mongoose from 'mongoose';
 
 export const test = (req, res) => {
   res.json({
@@ -66,4 +67,33 @@ export const getMyListings = async (req, res, next) => {
   } catch (error) {
     next(error);
   }
+};
+
+export const importSavedListings = async (req, res, next) => {
+  try {
+    if (!Array.isArray(req.body.ids) || req.body.ids.length > 100 || req.body.ids.some((id) => !mongoose.isValidObjectId(id)))
+      return next(errorHandler(400, 'Choose up to 100 valid listings.'));
+    const ids = [...new Set(req.body.ids)];
+    const existing = await Listing.find({ _id: { $in: ids } }).select('_id').lean();
+    const updated = await User.findByIdAndUpdate(req.user.id,
+      { $addToSet: { savedListingIds: { $each: existing.map((listing) => listing._id) } } },
+      { returnDocument: 'after' });
+    if (!updated) return next(errorHandler(401, 'Account not found.'));
+    return res.status(200).json(updated.savedListingIds);
+  } catch (error) { next(error); }
+};
+
+export const updateSavedListing = async (req, res, next) => {
+  try {
+    if (!mongoose.isValidObjectId(req.params.id) || typeof req.body.saved !== 'boolean')
+      return next(errorHandler(400, 'Choose a valid listing and save state.'));
+    if (req.body.saved && !(await Listing.exists({ _id: req.params.id })))
+      return next(errorHandler(404, 'This listing is no longer available.'));
+    const change = req.body.saved
+      ? { $addToSet: { savedListingIds: req.params.id } }
+      : { $pull: { savedListingIds: req.params.id } };
+    const updated = await User.findByIdAndUpdate(req.user.id, change, { returnDocument: 'after' });
+    if (!updated) return next(errorHandler(401, 'Account not found.'));
+    return res.status(200).json({ saved: req.body.saved });
+  } catch (error) { next(error); }
 };

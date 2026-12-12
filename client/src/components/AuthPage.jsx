@@ -4,6 +4,7 @@ import { useDispatch } from 'react-redux';
 import { FiArrowRight, FiEye, FiEyeOff, FiHome, FiKey, FiSearch } from 'react-icons/fi';
 import { signInStart, signInSuccess, SignInFailure } from '../redux/user/userSlice';
 import OAuth from './OAuth';
+import { mergeGuestSaved } from '../utils/savedListings';
 
 /* eslint-disable react/prop-types */
 export default function AuthPage({ mode }) {
@@ -32,7 +33,7 @@ export default function AuthPage({ mode }) {
       const data = await response.json();
       if (!response.ok) throw new Error(data.message || 'Please try again.');
       if (signup) navigate('/sign-in?created=1');
-      else { dispatch(signInSuccess(data)); navigate(redirectTo); }
+      else { dispatch(signInSuccess(await mergeGuestSaved(data))); navigate(redirectTo); }
     } catch (cause) {
       setError(cause.message);
       if (!signup) dispatch(SignInFailure(cause.message));

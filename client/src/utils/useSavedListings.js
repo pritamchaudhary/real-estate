@@ -1,27 +1,43 @@
 import { useCallback, useEffect, useState } from 'react';
-
-const key = 'pritam-estate:saved-listings';
-const changedEvent = 'pritam-estate:saved-changed';
-const readSaved = () => {
-  try {
-    const value = JSON.parse(localStorage.getItem(key) || '[]');
-    return Array.isArray(value) ? value.filter((id) => typeof id === 'string') : [];
-  } catch { return []; }
-};
+import { useDispatch, useSelector } from 'react-redux';
+import { setSavedListing } from '../redux/user/userSlice';
+import { guestSavedChangedEvent, guestSavedKey, readGuestSaved } from './savedListings';
 
 export function useSavedListings() {
-  const [savedIds, setSavedIds] = useState(readSaved);
+  const currentUser = useSelector((state) => state.user.currentUser);
+  const dispatch = useDispatch();
+  const [guestIds, setGuestIds] = useState(readGuestSaved);
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState('');
   useEffect(() => {
-    const sync = () => setSavedIds(readSaved());
+    const sync = () => setGuestIds(readGuestSaved());
     window.addEventListener('storage', sync);
-    window.addEventListener(changedEvent, sync);
-    return () => { window.removeEventListener('storage', sync); window.removeEventListener(changedEvent, sync); };
+    window.addEventListener(guestSavedChangedEvent, sync);
+    return () => { window.removeEventListener('storage', sync); window.removeEventListener(guestSavedChangedEvent, sync); };
   }, []);
-  const toggleSaved = useCallback((id) => {
-    const current = readSaved();
-    const next = current.includes(id) ? current.filter((item) => item !== id) : [id, ...current].slice(0, 100);
-    localStorage.setItem(key, JSON.stringify(next));
-    window.dispatchEvent(new Event(changedEvent));
-  }, []);
-  return { savedIds, toggleSaved };
+  const savedIds = currentUser ? (currentUser.savedListingIds || []) : guestIds;
+  const toggleSaved = useCallback(async (id) => {
+    if (pending || !/^[a-f\d]{24}$/i.test(id)) return;
+    setError('');
+    if (!currentUser) {
+      try {
+        const current = readGuestSaved();
+        const next = current.includes(id) ? current.filter((item) => item !== id) : [id, ...current].slice(0, 100);
+        localStorage.setItem(guestSavedKey, JSON.stringify(next));
+        window.dispatchEvent(new Event(guestSavedChangedEvent));
+      } catch { setError('Could not save this home on this device.'); }
+      return;
+    }
+    const saved = !(currentUser.savedListingIds || []).includes(id);
+    setPending(true);
+    try {
+      const response = await fetch('/api/user/saved/' + id, {
+        method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ saved }),
+      });
+      if (!response.ok) throw new Error(response.status === 401 || response.status === 403 ? 'Your session has expired. Sign in again to save homes.' : 'Could not update this saved home. Try again.');
+      dispatch(setSavedListing({ id, saved }));
+    } catch (cause) { setError(cause.message); }
+    finally { setPending(false); }
+  }, [currentUser, dispatch, pending]);
+  return { savedIds, toggleSaved, pending, error, isGuest: !currentUser };
 }

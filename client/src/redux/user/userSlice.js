@@ -30,6 +30,12 @@ const userSlice = createSlice({
       state.loading = false;
       state.error = null;
     },
+    setSavedListing: (state, action) => {
+      if (!state.currentUser) return;
+      const ids = state.currentUser.savedListingIds || [];
+      const { id, saved } = action.payload;
+      state.currentUser.savedListingIds = saved ? [...new Set([...ids, id])] : ids.filter((item) => item !== id);
+    },
     updateUserFailure: (state, action) => {
       state.error = action.payload;
       state.loading = false;
@@ -67,6 +73,7 @@ export const {
   SignInFailure,
   updateUserFailure,
   updateUserSuccess,
+  setSavedListing,
   updateUserStart,
   deleteUserFailure,
   deleteUserStart,
