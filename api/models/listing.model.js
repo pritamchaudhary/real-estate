@@ -56,6 +56,10 @@ const listingSchema = new mongoose.Schema(
       required: true,
       validate: (images) => images.length > 0 && images.length <= 6,
     },
+    isIllustrative: {
+      type: Boolean,
+      default: false,
+    },
     userRef: {
       type: String,
       required: true,

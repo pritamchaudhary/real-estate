@@ -1,12 +1,6 @@
 import { useSelector } from "react-redux";
 import { useRef, useState } from "react";
-import {
-  getDownloadURL,
-  getStorage,
-  ref,
-  uploadBytesResumable,
-} from "firebase/storage";
-import { app } from "../firebase";
+import { uploadImage } from "../utils/uploadImage";
 import {
   updateUserStart,
   updateUserSuccess,
@@ -22,7 +16,7 @@ import { Link } from "react-router-dom";
 function Profile() {
   const fileRef = useRef(null);
   const { currentUser, loading, error } = useSelector((state) => state.user);
-  const [filePerc, setFilePerc] = useState(0);
+  const [uploadingImage, setUploadingImage] = useState(false);
   const [fileUploadError, setFileUploadError] = useState(false);
   const [formData, setFormData] = useState({});
   const [updateSuccess, setUpdateSuccess] = useState(false);
@@ -30,29 +24,18 @@ function Profile() {
   const [userListings, setUserListings] = useState([]);
   const dispatch = useDispatch();
 
-  const handleFileUpload = (file) => {
+  const handleFileUpload = async (file) => {
     if (!file) return;
-    const storage = getStorage(app);
-    const fileName = new Date().getTime() + file.name;
-    const storageRef = ref(storage, fileName);
-    const uploadTask = uploadBytesResumable(storageRef, file);
-
-    uploadTask.on(
-      "state_changed",
-      (snapshot) => {
-        const progress =
-          (snapshot.bytesTransferred / snapshot.totalBytes) * 100;
-        setFilePerc(Math.round(progress));
-      },
-      () => {
-        setFileUploadError(true);
-      },
-      () => {
-        getDownloadURL(uploadTask.snapshot.ref).then((downloadURL) =>
-          setFormData((current) => ({ ...current, avatar: downloadURL }))
-        );
-      }
-    );
+    setUploadingImage(true);
+    setFileUploadError(false);
+    try {
+      const url = await uploadImage(file);
+      setFormData((current) => ({ ...current, avatar: url }));
+    } catch (error) {
+      setFileUploadError(error.message);
+    } finally {
+      setUploadingImage(false);
+    }
   };
 
   const handleChange = (e) => {
@@ -166,11 +149,11 @@ function Profile() {
         <p className="text-sm self-center">
           {fileUploadError ? (
             <span className="text-red-700">
-              Error Image Upload(image must be less than 2mb)
+              {fileUploadError}
             </span>
-          ) : filePerc > 0 && filePerc < 100 ? (
-            <span className="text-slate-700">{`Uploading ${filePerc}%`}</span>
-          ) : filePerc == 100 ? (
+          ) : uploadingImage ? (
+            <span className="text-slate-700">Uploading image...</span>
+          ) : formData.avatar ? (
             <span className="text-green-700">Image successfully uploaded!</span>
           ) : (
             ""
@@ -200,7 +183,7 @@ function Profile() {
           onChange={handleChange}
         />
         <button
-          disabled={loading}
+          disabled={loading || uploadingImage}
           className="bg-slate-700 text-white rounded-lg p-3 uppercase hover:opacity-95 disabled:opacity-80"
         >
           {loading ? "Loading..." : "Update"}

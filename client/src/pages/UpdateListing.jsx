@@ -1,12 +1,6 @@
-import {
-  getDownloadURL,
-  getStorage,
-  ref,
-  uploadBytesResumable,
-} from "firebase/storage";
 import { useEffect, useState } from "react";
-import { app } from "../firebase";
 import { useNavigate, useParams } from "react-router-dom";
+import { uploadImage } from "../utils/uploadImage";
 
 export default function UpdateListing() {
   const navigate = useNavigate();
@@ -47,56 +41,27 @@ export default function UpdateListing() {
   }, [params.listingId]);
 
   const handleImageSubmit = () => {
-    if (files.length > 0 && files.length + formData.imageUrls.length < 7) {
+    if (files.length > 0 && files.length + (formData.isIllustrative ? 0 : formData.imageUrls.length) <= 6) {
       setUploading(true);
       setImageUploadError(false);
-      const promises = [];
-
-      for (let i = 0; i < files.length; i++) {
-        promises.push(storeImage(files[i]));
-      }
-      Promise.all(promises)
+      Promise.all(Array.from(files, uploadImage))
         .then((urls) => {
           setFormData({
             ...formData,
-            imageUrls: formData.imageUrls.concat(urls),
+            imageUrls: formData.isIllustrative ? urls : formData.imageUrls.concat(urls),
+            isIllustrative: false,
           });
           setImageUploadError(false);
           setUploading(false);
         })
-        .catch(() => {
-          setImageUploadError("Image upload failed (2 mb max per image)");
+        .catch((error) => {
+          setImageUploadError(error.message);
           setUploading(false);
         });
     } else {
       setImageUploadError("You can only upload 6 images per listing");
       setUploading(false);
     }
-  };
-
-  const storeImage = async (file) => {
-    return new Promise((resolve, reject) => {
-      const storage = getStorage(app);
-      const fileName = new Date().getTime() + file.name;
-      const storageRef = ref(storage, fileName);
-      const uploadTask = uploadBytesResumable(storageRef, file);
-      uploadTask.on(
-        "state_changed",
-        (snapshot) => {
-          const progress =
-            (snapshot.bytesTransferred / snapshot.totalBytes) * 100;
-          console.log(`Upload is ${progress}% done`);
-        },
-        (error) => {
-          reject(error);
-        },
-        () => {
-          getDownloadURL(uploadTask.snapshot.ref).then((downloadURL) => {
-            resolve(downloadURL);
-          });
-        }
-      );
-    });
   };
 
   const handleRemoveImage = (index) => {
@@ -352,6 +317,7 @@ export default function UpdateListing() {
           <p className="text-red-700 text-sm">
             {imageUploadError && imageUploadError}
           </p>
+          {formData.isIllustrative && <p className="text-sm text-slate-600">This is an illustrative image. Upload real property photos to replace it.</p>}
           {formData.imageUrls.length > 0 &&
             formData.imageUrls.map((url, index) => (
               <div
