@@ -56,15 +56,13 @@ The separate Static Site can remain untouched while you verify the updated Web S
 
 Render free web services sleep when idle, so API requests after inactivity can take roughly a minute. The static frontend remains available while the API wakes. New listing and profile images are stored in Cloudinary, not on Render's temporary filesystem, and listing data remains in MongoDB.
 
-## Move existing Firebase images
+## Images
 
-Existing listing and profile URLs are not changed by deploying the new upload code. To migrate them, temporarily restore download access to the Firebase Storage bucket, set `MONGO` and all three `CLOUDINARY_*` variables in the local `.env`, then run:
+New listing and profile images upload to the `real-estate` folder in Cloudinary. Firebase remains in use only for Google sign-in. The 13 listings whose original Firebase images became unavailable were given generated architectural illustrations stored in the same Cloudinary folder. These images are labeled as illustrative on listing cards and details; they do not depict the specific properties. If you have actual photos, upload them through the listing's Edit page. The first real photo upload replaces the illustration automatically.
 
-```bash
-npm run migrate:images
-```
+The source illustrations are in `assets/representative/`; their Cloudinary URLs are in `assets/representative/cloudinary.json`. `npm run replace:broken-images` uploads any missing illustrations and replaces listings that still contain only Firebase Storage URLs. Before changing any listing, it saves its previous URLs under the Git ignored `.local/` directory. The script is safe to rerun; it skips listings already using Cloudinary.
 
-The script copies each Firebase image to Cloudinary and replaces its MongoDB URL only after the upload succeeds. It is safe to rerun for images that failed. Check every listing and profile image on the live site before disabling Firebase Storage access again. Cloudinary's API secret belongs only in the server environment and local `.env`, never in `client/.env` or a `VITE_*` variable.
+Cloudinary's API secret belongs only in the server environment and local `.env`, never in `client/.env` or a `VITE_*` variable.
 
 ## Checks
 

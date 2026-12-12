@@ -52,6 +52,7 @@ export const updateListing = async (req, res, next) => {
         type: req.body.type,
         offer: req.body.offer,
         imageUrls: req.body.imageUrls,
+        isIllustrative: listing.isIllustrative && Array.isArray(req.body.imageUrls) && req.body.imageUrls.some((url) => listing.imageUrls.includes(url)),
       } },
       { new: true, runValidators: true }
     );

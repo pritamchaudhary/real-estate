@@ -25,7 +25,7 @@ router.post('/image', verifyToken, upload.single('image'), async (req, res, next
 
     const form = new FormData();
     form.append('file', new Blob([req.file.buffer], { type: req.file.mimetype }), req.file.originalname);
-    form.append('folder', 'pritam-estate');
+    form.append('folder', 'real-estate');
 
     const response = await fetch(`https://api.cloudinary.com/v1_1/${encodeURIComponent(cloudName)}/image/upload`, {
       method: 'POST',

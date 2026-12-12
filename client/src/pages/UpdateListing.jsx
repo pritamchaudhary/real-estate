@@ -41,14 +41,15 @@ export default function UpdateListing() {
   }, [params.listingId]);
 
   const handleImageSubmit = () => {
-    if (files.length > 0 && files.length + formData.imageUrls.length < 7) {
+    if (files.length > 0 && files.length + (formData.isIllustrative ? 0 : formData.imageUrls.length) <= 6) {
       setUploading(true);
       setImageUploadError(false);
       Promise.all(Array.from(files, uploadImage))
         .then((urls) => {
           setFormData({
             ...formData,
-            imageUrls: formData.imageUrls.concat(urls),
+            imageUrls: formData.isIllustrative ? urls : formData.imageUrls.concat(urls),
+            isIllustrative: false,
           });
           setImageUploadError(false);
           setUploading(false);
@@ -316,6 +317,7 @@ export default function UpdateListing() {
           <p className="text-red-700 text-sm">
             {imageUploadError && imageUploadError}
           </p>
+          {formData.isIllustrative && <p className="text-sm text-slate-600">This is an illustrative image. Upload real property photos to replace it.</p>}
           {formData.imageUrls.length > 0 &&
             formData.imageUrls.map((url, index) => (
               <div
