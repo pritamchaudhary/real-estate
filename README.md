@@ -17,20 +17,32 @@ cd client && npm run dev
 
 The API runs on port 3000 locally. Vite proxies `/api` to it.
 
-## Render free web service
+## Render: existing two-service setup
 
-The app runs as one Render web service, serving the Vite build and API from Express. Existing Render services can keep their manual configuration:
+One GitHub repository can feed both Render services. Keep your existing frontend **Static Site** and backend **Web Service**. Set both to the same deployment branch after you push and review it. Configure them in the Render Dashboard:
 
-- Build command: `npm ci && cd client && npm ci && npm run build`
-- Start command: `npm start`
-- Health check: `/api/health`
-- Environment: `NODE_ENV=production`, `MONGO`, `JWT_SECRET`, and `VITE_FIREBASE_API_KEY`
+| Setting | Frontend Static Site | Backend Web Service |
+| --- | --- | --- |
+| Root Directory | `client` | Leave empty (repository root) |
+| Build Command | `npm ci && npm run build` | `npm ci` |
+| Publish Directory / Start Command | `dist` | `npm start` |
+| Environment | `VITE_FIREBASE_API_KEY`, `NODE_VERSION=24.24.0` | `MONGO`, `JWT_SECRET`, `NODE_ENV=production` |
+| Health Check | — | `/api/health` |
 
-The repo pins Node 24 in `.node-version`. If the existing Render service has a `NODE_VERSION` environment variable, set it to `24.24.0` because that setting takes precedence.
+The client uses relative `/api` requests and cookie-based sign-in. Add these **Rewrite** rules to the frontend Static Site in this order:
 
-The `render.yaml` Blueprint provides the same setup for a **new** service. Using it with an existing manually configured service can create another service; update the existing service's settings instead. The Firebase API key must be present at **build time** because Vite embeds it into the client bundle. Keep `MONGO` and `JWT_SECRET` in Render environment settings, never in Git. Set the Render deployment branch to the branch you intend to publish after reviewing it.
+| Source | Destination |
+| --- | --- |
+| `/api/*` | `https://YOUR-BACKEND.onrender.com/api/*` |
+| `/*` | `/index.html` |
 
-Render free web services sleep when idle, so the first request after inactivity can take roughly a minute. Their filesystem is ephemeral; listing images are stored in Firebase Storage and listing data in MongoDB, so these persist across restarts. The app uses `process.env.PORT` and binds to `0.0.0.0`, as Render expects.
+Replace the backend hostname with your actual backend service URL. The first rule keeps API requests on the frontend origin; the second lets React Router load on direct visits to paths such as `/search` and `/profile`. Keep the API rewrite above the catch-all rule. After deploying, check `/api/health` on the frontend URL and test sign-in and a protected action such as opening your listings to confirm the authentication cookie passes through the rewrite. See [Render's rewrite documentation](https://render.com/docs/redirects-rewrites).
+
+The Firebase API key must be available during the frontend build because Vite embeds it into the bundle. Add the frontend domain to Firebase Authentication's authorized domains for Google sign-in. Keep `MONGO` and `JWT_SECRET` only in the backend service's environment settings. The repo's `.node-version` pins the backend to Node 24; an existing `NODE_VERSION` setting overrides that file, so set it to `24.24.0` if present.
+
+The `render.yaml` file describes an optional **new single-service** deployment. Do not create a Blueprint from it for your existing two-service setup, because that could create an extra service. The backend can also serve the Vite build if you later choose to combine them.
+
+Render free web services sleep when idle, so API requests after inactivity can take roughly a minute. The static frontend remains available while the API wakes. Listing images live in Firebase Storage and data in MongoDB, so they persist across backend restarts.
 
 ## Checks
 

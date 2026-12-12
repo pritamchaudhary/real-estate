@@ -6,6 +6,7 @@ import authRouter from './routes/auth.route.js'
 import cookieParser from 'cookie-parser';
 import listingRouter from './routes/listing.route.js';
 import path from 'path';
+import { existsSync } from 'node:fs';
 dotenv.config();
 
 mongoose.connect(process.env.MONGO).then(() => {
@@ -30,12 +31,15 @@ app.use("/api/user", userRouter);
 app.use("/api/auth", authRouter);
 app.use("/api/listing", listingRouter);
 app.get('/api/health', (req, res) => res.status(200).json({ status: 'ok' }));
+app.use('/api', (req, res) => res.status(404).json({ success: false, message: 'API route not found' }));
 
-app.use(express.static(path.join(__dirname, '/client/dist')));
-
-app.get('*', (req, res) => {
-    res.sendFile(path.join(__dirname, 'client', 'dist', 'index.html'));
-})
+const clientDist = path.join(__dirname, 'client', 'dist');
+if (existsSync(path.join(clientDist, 'index.html'))) {
+    app.use(express.static(clientDist));
+    app.get('*', (req, res) => {
+        res.sendFile(path.join(clientDist, 'index.html'));
+    });
+}
 
 app.use((err, req, res, next) => {
     const statusCode = err.statusCode || (['ValidationError', 'CastError'].includes(err.name) ? 400 : 500);
