@@ -19,6 +19,11 @@ const listingSchema = new mongoose.Schema(
       required: true,
       min: 0,
     },
+    currency: {
+      type: String,
+      enum: ['USD', 'INR', 'GBP', 'EUR'],
+      default: 'USD',
+    },
     discountPrice: {
       type: Number,
       required: true,
@@ -59,6 +64,15 @@ const listingSchema = new mongoose.Schema(
     isIllustrative: {
       type: Boolean,
       default: false,
+    },
+    status: {
+      type: String,
+      enum: ["available", "pending", "closed"],
+      default: "available",
+    },
+    floorPlanUrl: {
+      type: String,
+      default: "",
     },
     userRef: {
       type: String,

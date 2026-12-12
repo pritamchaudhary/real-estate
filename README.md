@@ -2,6 +2,10 @@
 
 A real estate marketplace for browsing, saving, posting, and contacting owners about homes for sale or rent. React and Vite power the client; Express and MongoDB power the API. Images use Cloudinary, and Google sign-in uses Firebase Authentication. Saved homes are kept in the visitor's browser and need no account.
 
+Owners can set a listing to available, pending, or sold/rented, upload an optional floor plan image, and manage buyer inquiries in My Account. Listings marked sold or rented are omitted from the normal search, though their detail pages remain available to people with the link. The location button opens a map search for the owner-provided address; it is not a verified geocode. Inquiries are stored in MongoDB, visible to the owner, and answered by email. No email delivery provider is required.
+
+Listing owners choose USD, INR, GBP, or EUR when entering prices. Existing records still display as USD until their owners edit them. Search requires a selected currency for price filters and price sorting so unrelated currencies are not compared directly. The representative images for older listings remain labeled as illustrations and should be replaced with actual property photos by their owners.
+
 ## Local development
 
 Use Node 24 (the version in `.node-version`). Copy `.env.example` to `.env` and `client/.env.example` to `client/.env`, then supply your MongoDB connection string, JWT secret, Cloudinary cloud name, API key and API secret, and Firebase web API key. Keep `.env` out of Git. The Firebase project in `client/src/firebase.js` and the API's Firebase Admin setup is currently `real-estate-ccd60`; update both if you use your own project. Add your local and Render domains to Firebase Authentication's authorized domains for Google sign-in.

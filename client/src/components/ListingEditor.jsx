@@ -2,17 +2,20 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { FiArrowLeft, FiImage, FiMapPin, FiUploadCloud, FiX } from 'react-icons/fi';
 import { uploadImage } from '../utils/uploadImage';
+import { formatCurrency } from '../utils/formatCurrency';
 
-const initial = { imageUrls: [], name: '', description: '', address: '', type: 'sale', bedrooms: 1, bathrooms: 1, regularPrice: '', discountPrice: '', offer: false, parking: false, furnished: false, isIllustrative: false };
+const initial = { imageUrls: [], floorPlanUrl: '', status: 'available', currency: 'USD', name: '', description: '', address: '', type: 'sale', bedrooms: 1, bathrooms: 1, regularPrice: '', discountPrice: '', offer: false, parking: false, furnished: false, isIllustrative: false };
 
 /* eslint-disable react/prop-types */
 export default function ListingEditor({ mode, listingId }) {
   const navigate = useNavigate();
   const fileRef = useRef(null);
+  const floorPlanRef = useRef(null);
   const [form, setForm] = useState(initial);
   const [files, setFiles] = useState([]);
   const [loading, setLoading] = useState(mode === 'edit');
   const [uploading, setUploading] = useState(false);
+  const [floorPlanUploading, setFloorPlanUploading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [imageError, setImageError] = useState('');
@@ -29,6 +32,7 @@ export default function ListingEditor({ mode, listingId }) {
   }, [listingId, mode]);
 
   const setField = (name, value) => setForm((current) => ({ ...current, [name]: value }));
+  const setCurrency = (currency) => setForm((current) => ({ ...current, currency, regularPrice: '', discountPrice: '' }));
   const uploadSelected = async () => {
     setImageError('');
     const incoming = Array.from(files);
@@ -44,6 +48,15 @@ export default function ListingEditor({ mode, listingId }) {
     setFiles([]);
     if (fileRef.current) fileRef.current.value = '';
     setUploading(false);
+  };
+
+  const uploadFloorPlan = async (file) => {
+    if (!file) return;
+    setImageError('');
+    setFloorPlanUploading(true);
+    try { setField('floorPlanUrl', await uploadImage(file)); }
+    catch (cause) { setImageError(cause.message); }
+    finally { setFloorPlanUploading(false); if (floorPlanRef.current) floorPlanRef.current.value = ''; }
   };
 
   const save = async (event) => {
@@ -79,11 +92,16 @@ export default function ListingEditor({ mode, listingId }) {
           <fieldset className="editor-fieldset"><legend>Listing type</legend><div className="segmented-control"><label className={form.type === 'sale' ? 'selected' : ''}><input type="radio" name="type" checked={form.type === 'sale'} onChange={() => setField('type', 'sale')} /> For sale</label><label className={form.type === 'rent' ? 'selected' : ''}><input type="radio" name="type" checked={form.type === 'rent'} onChange={() => setField('type', 'rent')} /> For rent</label></div></fieldset>
           <div className="form-pair"><label className="form-field">Bedrooms<input type="number" min="1" max="20" value={form.bedrooms} onChange={(e) => setField('bedrooms', e.target.value)} required /></label><label className="form-field">Bathrooms<input type="number" min="1" max="20" value={form.bathrooms} onChange={(e) => setField('bathrooms', e.target.value)} required /></label></div>
           <div className="editor-options"><label><input type="checkbox" checked={form.parking} onChange={(e) => setField('parking', e.target.checked)} /> Parking available</label><label><input type="checkbox" checked={form.furnished} onChange={(e) => setField('furnished', e.target.checked)} /> Furnished</label></div>
+          <label className="form-field listing-status-field">Availability<select value={form.status || 'available'} onChange={(e) => setField('status', e.target.value)}><option value="available">Available for inquiries</option><option value="pending">Offer or application pending</option><option value="closed">Sold or rented</option></select></label>
         </section>
         <section className="editor-card"><div className="editor-card-title"><span className="editor-step">03</span><div><h2>Pricing</h2><p>Set an asking price that fits your property.</p></div></div>
-          <label className="form-field">{form.type === 'rent' ? 'Monthly rent (USD)' : 'Asking price (USD)'}<input type="number" min="1" max="100000000" value={form.regularPrice} onChange={(e) => setField('regularPrice', e.target.value)} required placeholder="e.g. 2500" /></label>
+          <label className="form-field">Currency<select value={form.currency || 'USD'} onChange={(e) => setCurrency(e.target.value)}><option value="USD">US dollar (USD)</option><option value="INR">Indian rupee (INR)</option><option value="GBP">British pound (GBP)</option><option value="EUR">Euro (EUR)</option></select></label>
+          <p className="form-help">Changing currency clears the price fields. Enter amounts in the selected currency.</p>
+          <label className="form-field">{form.type === 'rent' ? 'Monthly rent' : 'Asking price'} ({form.currency || 'USD'})<input type="number" min="1" max="1000000000" value={form.regularPrice} onChange={(e) => setField('regularPrice', e.target.value)} required placeholder={form.currency === 'INR' ? 'e.g. 25000' : 'e.g. 2500'} /></label>
           <label className="editor-check"><input type="checkbox" checked={form.offer} onChange={(e) => setField('offer', e.target.checked)} /> Add a special offer</label>
-          {form.offer && <label className="form-field">Offer price (USD)<input type="number" min="1" max="100000000" value={form.discountPrice} onChange={(e) => setField('discountPrice', e.target.value)} required placeholder="Lower than the asking price" /></label>}
+          {form.offer && <label className="form-field">Offer price ({form.currency || 'USD'})<input type="number" min="1" max="1000000000" value={form.discountPrice} onChange={(e) => setField('discountPrice', e.target.value)} required placeholder="Lower than the asking price" /></label>}
+          {mode === 'edit' && form.currency === undefined && <p className="form-help">This listing previously displayed prices in USD. Confirm its currency before saving.</p>}
+          {form.regularPrice > 0 && <p className="form-help">Visitors will see {formatCurrency(form.regularPrice, form.currency)}{form.type === 'rent' ? ' per month' : ''}.</p>}
         </section>
       </div>
       <aside className="editor-side"><section className="editor-card"><div className="editor-card-title"><span className="editor-step">04</span><div><h2>Photos</h2><p>The first photo becomes the cover.</p></div></div>
@@ -93,7 +111,8 @@ export default function ListingEditor({ mode, listingId }) {
         <div className="uploaded-grid">{form.imageUrls.map((url, index) => <div className="uploaded-image" key={`${url}-${index}`}><img src={url} alt={`Property photo ${index + 1}`} onError={(e) => { e.currentTarget.src = '/property-placeholder.svg'; }} />{index === 0 && <span>Cover</span>}<button type="button" aria-label={`Remove photo ${index + 1}`} onClick={() => setForm((current) => ({ ...current, imageUrls: current.imageUrls.filter((_, i) => i !== index) }))}><FiX /></button></div>)}</div>
         {!form.imageUrls.length && <div className="photo-empty"><FiImage /> Your photos will appear here</div>}
       </section>
-      <div className="editor-submit"><p>Review your details before publishing. You can edit them later.</p>{error && <p className="form-error" role="alert">{error}</p>}<button className="button button-primary" type="submit" disabled={saving || uploading}>{saving ? 'Saving listing...' : mode === 'edit' ? 'Save changes' : 'Publish listing'}</button></div></aside>
+      <section className="editor-card"><div className="editor-card-title"><span className="editor-step">05</span><div><h2>Floor plan</h2><p>Help visitors understand the layout.</p></div></div><label className="form-field">Floor plan image (optional)<input ref={floorPlanRef} type="file" accept="image/jpeg,image/png,image/webp,image/avif,image/gif" onChange={(e) => uploadFloorPlan(e.target.files?.[0])} /></label><p className="form-help">Upload a clear image under 2 MB. It will be stored in your Cloudinary real-estate folder.</p>{floorPlanUploading && <p role="status">Uploading floor plan...</p>}{form.floorPlanUrl && <div className="floor-plan-preview"><img src={form.floorPlanUrl} alt="Current floor plan" /><button type="button" className="button button-outline" onClick={() => setField('floorPlanUrl', '')}>Remove floor plan</button></div>}</section>
+      <div className="editor-submit"><p>Review your details before publishing. You can edit them later.</p>{error && <p className="form-error" role="alert">{error}</p>}<button className="button button-primary" type="submit" disabled={saving || uploading || floorPlanUploading}>{saving ? 'Saving listing...' : mode === 'edit' ? 'Save changes' : 'Publish listing'}</button></div></aside>
     </form>
   </main>;
 }
