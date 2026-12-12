@@ -22,6 +22,7 @@ export default function Header() {
       <NavLink to="/" end onClick={() => setMenuOpen(false)}>Home</NavLink>
       <Link to="/search?type=sale" className={location.pathname === '/search' && activeType === 'sale' ? 'active' : ''} onClick={() => setMenuOpen(false)}>Buy</Link>
       <Link to="/search?type=rent" className={location.pathname === '/search' && activeType === 'rent' ? 'active' : ''} onClick={() => setMenuOpen(false)}>Rent</Link>
+      <NavLink to="/ai-match" onClick={() => setMenuOpen(false)}>AI Match</NavLink>
       <NavLink to="/saved" onClick={() => setMenuOpen(false)}>Saved</NavLink>
       <NavLink to="/about" onClick={() => setMenuOpen(false)}>About</NavLink>
       <form className="mobile-search" onSubmit={search}><input aria-label="Search properties" placeholder="Search properties" value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} /><button aria-label="Submit search"><FiSearch /></button></form>

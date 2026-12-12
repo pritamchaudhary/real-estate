@@ -14,6 +14,7 @@ import Footer from "./components/Footer";
 import SessionCheck from './components/SessionCheck';
 import Saved from './pages/Saved';
 import NotFound from './pages/NotFound';
+import AiMatch from './pages/AiMatch';
 
 function App() {
   return (
@@ -26,6 +27,7 @@ function App() {
         <Route path="/sign-up" element={<SignUp />} />
         <Route path="/about" element={<About />} />
         <Route path="/search" element={<Search />} />
+        <Route path="/ai-match" element={<AiMatch />} />
         <Route path="/saved" element={<Saved />} />
         <Route path="/listing/:listingId" element={<Listing />} />
         <Route element={<PrivateRoute />}>

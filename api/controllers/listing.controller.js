@@ -79,7 +79,7 @@ export const updateListing = async (req, res, next) => {
         floorPlanUrl: req.body.floorPlanUrl || '',
         isIllustrative: listing.isIllustrative && Array.isArray(req.body.imageUrls) && req.body.imageUrls.some((url) => listing.imageUrls.includes(url)),
       } },
-      { new: true, runValidators: true }
+      { returnDocument: 'after', runValidators: true }
     );
     res.status(200).json(updatedListing);
   } catch (error) {

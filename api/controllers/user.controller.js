@@ -27,7 +27,7 @@ export const updateUser = async (req, res, next) => {
     const updatedUser = await User.findByIdAndUpdate(
       req.params.id,
       { $set: updates },
-      { new: true, runValidators: true }
+      { returnDocument: 'after', runValidators: true }
     );
     if (!updatedUser) return next(errorHandler(404, 'Account not found.'));
     const { password: _password, ...rest } = updatedUser._doc;

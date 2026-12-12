@@ -40,7 +40,7 @@ export const updateInquiry = async (req, res, next) => {
     const inquiry = await Inquiry.findOneAndUpdate(
       { _id: req.params.id, ownerRef: req.user.id },
       { $set: { status: req.body.status } },
-      { new: true, runValidators: true }
+      { returnDocument: 'after', runValidators: true }
     );
     if (!inquiry) return next(errorHandler(404, 'Inquiry not found.'));
     return res.status(200).json({ _id: inquiry._id, status: inquiry.status });
