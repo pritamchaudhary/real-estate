@@ -1,0 +1,51 @@
+.brand-copy{display:flex;flex-direction:column;line-height:1.05;letter-spacing:-.04em}
+.brand-title{font-family:'Playfair Display',Georgia,serif;font-size:1.15rem}
+.brand-copy small{font-family:'DM Sans',sans-serif;letter-spacing:.18em;font-size:.5rem;font-weight:800;color:#8a9e8e;margin-top:5px}
+.site-footer .brand-copy small{color:#9db7a5}
+.site-header{position:sticky;top:0;z-index:30;backdrop-filter:blur(14px);background:#ffffffed}
+.site-header .brand-mark{box-shadow:0 7px 18px #14382b2a}
+.main-nav>a{transition:color .2s}
+.main-nav>a.active{position:relative}
+.main-nav>a.active:after{content:'';position:absolute;left:0;right:0;bottom:-10px;height:2px;background:#c8945d}
+.property-card{border-radius:16px}
+.property-card h3{font-family:'Playfair Display',Georgia,serif;font-size:1.25rem;font-weight:600}
+.property-image-wrap{height:255px}
+.property-image-wrap img{filter:saturate(.93)}
+.property-card:hover .property-image-wrap img{filter:saturate(1.05)}
+.hero h1{max-width:690px}
+.hero-search{border-radius:14px}
+.pathway-card{border-radius:17px}
+.pathway-card:hover{transform:translateY(-3px);transition:transform .2s}
+.section-heading h2{color:#173b2e}
+.site-footer{border-top:5px solid #c7955e}
+:focus-visible{outline:3px solid #c7955e;outline-offset:3px}
+@media(max-width:720px){.main-nav>a.active:after{display:none}.site-header{background:#fff}.brand-title{font-size:1.05rem}.brand-copy small{font-size:.46rem}}
+@media(prefers-reduced-motion:reduce){*,*:before,*:after{scroll-behavior:auto!important;transition-duration:.01ms!important;animation-duration:.01ms!important}}
+.property-image-wrap>a{display:block;width:100%;height:100%}
+.illustrative-tag{position:absolute;left:14px;bottom:14px;background:#fffffff2;color:#385344;padding:6px 9px;border-radius:5px;font-size:.67rem;font-weight:700}
+.saved-button{display:inline-flex;align-items:center;justify-content:center;gap:7px;border:1px solid #d7e1d7;border-radius:8px;background:#fff;color:#275a40;padding:10px 13px;font-weight:700;font-size:.84rem;transition:background .2s,color .2s}
+.saved-button:hover{background:#f1f7ee}
+.saved-button.is-saved{background:#fff1e7;color:#9e5439;border-color:#ecc6ae}
+.saved-button.is-saved svg{fill:currentColor}
+.card-save{position:absolute;right:14px;bottom:14px;z-index:2;border:0;box-shadow:0 5px 18px #0002}
+.card-save span{display:none}
+.card-save svg{font-size:1.12rem}
+.listing-heading-actions{display:flex;align-items:center;gap:9px}
+.saved-empty>svg{font-size:2.5rem;color:#b88152;margin-bottom:10px}
+.saved-empty h2{font-size:1.8rem;margin-bottom:5px}
+@media(max-width:620px){.listing-heading-actions{flex-wrap:wrap}.saved-button{padding:10px}}
+.filter-reset{border:0;background:transparent;color:#327150;font-weight:700;padding:6px 10px;text-align:center}
+.filter-reset:hover{text-decoration:underline}
+.contact-form h3{font-family:'Playfair Display',Georgia,serif;font-size:1.25rem;margin:0 0 5px}
+.contact-form>p{color:#708376;font-size:.82rem;margin-bottom:14px}
+.contact-form label{display:block;color:#31553e;font-size:.79rem;font-weight:700;margin-bottom:6px}
+.contact-form textarea{width:100%;resize:vertical}
+.contact-form .is-disabled{opacity:.5;cursor:not-allowed}
+.contact-copy{display:inline-flex;align-items:center;gap:7px;border:0;background:transparent;color:#27684a;font-weight:700;font-size:.8rem;padding:10px 0 0}
+.not-found{text-align:center;padding-top:110px;padding-bottom:130px}
+.not-found-icon{display:grid;place-items:center;width:84px;height:84px;margin:0 auto 24px;border-radius:23px;background:#e9f1e7;color:#2b694a;font-size:2.1rem}
+.not-found h1{font-size:clamp(2.8rem,6vw,5rem);color:#173b2e;margin-bottom:10px}
+.not-found p{color:#698071;margin-bottom:28px}
+.mobile-filter-toggle{display:none}
+@media(max-width:620px){.filter-title{margin-bottom:0}.mobile-filter-toggle{display:inline-flex;margin-left:auto;padding:6px;border:0;background:transparent;color:#2d6b4c;font-weight:700;font-size:.8rem}.filter-panel form{align-items:stretch;padding-top:18px}.filter-panel form.is-collapsed{display:none}}
+@media(max-width:620px){.results-heading{align-items:flex-start;flex-direction:column;gap:5px}.results-heading h2{font-size:2rem}}

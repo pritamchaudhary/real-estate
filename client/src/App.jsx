@@ -11,10 +11,14 @@ import UpdateListing from "./pages/UpdateListing";
 import Listing from "./pages/Listing";
 import Search from "./pages/Search";
 import Footer from "./components/Footer";
+import SessionCheck from './components/SessionCheck';
+import Saved from './pages/Saved';
+import NotFound from './pages/NotFound';
 
 function App() {
   return (
     <BrowserRouter>
+      <SessionCheck />
       <Header />
       <Routes>
         <Route path="/" element={<Home />} />
@@ -22,12 +26,14 @@ function App() {
         <Route path="/sign-up" element={<SignUp />} />
         <Route path="/about" element={<About />} />
         <Route path="/search" element={<Search />} />
+        <Route path="/saved" element={<Saved />} />
         <Route path="/listing/:listingId" element={<Listing />} />
         <Route element={<PrivateRoute />}>
           <Route path="/profile" element={<Profile />} />
           <Route path="/create-listing" element={<CreateListing />} />
           <Route path="/update-listing/:listingId" element={<UpdateListing />} />
         </Route>
+        <Route path="*" element={<NotFound />} />
       </Routes>
       <Footer />
     </BrowserRouter>

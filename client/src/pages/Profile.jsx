@@ -1,264 +1,102 @@
-import { useSelector } from "react-redux";
-import { useRef, useState } from "react";
-import { uploadImage } from "../utils/uploadImage";
-import {
-  updateUserStart,
-  updateUserSuccess,
-  updateUserFailure,
-  deleteUserFailure,
-  deleteUserStart,
-  deleteUserSuccess,
-  signOutUserStart,
-} from "../redux/user/userSlice.js";
-import { useDispatch } from "react-redux";
-import { Link } from "react-router-dom";
+import { useEffect, useRef, useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import { useDispatch, useSelector } from 'react-redux';
+import { FiArrowRight, FiEdit2, FiLogOut, FiPlus, FiTrash2, FiUploadCloud } from 'react-icons/fi';
+import { updateUserStart, updateUserSuccess, updateUserFailure, deleteUserSuccess, signOutUserSuccess } from '../redux/user/userSlice';
+import { uploadImage } from '../utils/uploadImage';
+import { formatPrice } from '../utils/formatPrice';
 
-function Profile() {
-  const fileRef = useRef(null);
-  const { currentUser, loading, error } = useSelector((state) => state.user);
-  const [uploadingImage, setUploadingImage] = useState(false);
-  const [fileUploadError, setFileUploadError] = useState(false);
-  const [formData, setFormData] = useState({});
-  const [updateSuccess, setUpdateSuccess] = useState(false);
-  const [showListingsError, setShowListingsError] = useState(false);
-  const [userListings, setUserListings] = useState([]);
+export default function Profile() {
+  const { currentUser, loading } = useSelector((state) => state.user);
   const dispatch = useDispatch();
+  const navigate = useNavigate();
+  const fileRef = useRef(null);
+  const [form, setForm] = useState({ username: currentUser.username, email: currentUser.email, password: '', avatar: currentUser.avatar });
+  const [uploading, setUploading] = useState(false);
+  const [message, setMessage] = useState('');
+  const [error, setError] = useState('');
+  const [listings, setListings] = useState([]);
+  const [listingsStatus, setListingsStatus] = useState('loading');
 
-  const handleFileUpload = async (file) => {
+  useEffect(() => {
+    const controller = new AbortController();
+    fetch(`/api/user/listings/${currentUser._id}`, { signal: controller.signal })
+      .then(async (response) => { const data = await response.json(); if (!response.ok) throw new Error(data.message || 'Could not load listings.'); return data; })
+      .then((data) => { setListings(data); setListingsStatus('ready'); })
+      .catch((cause) => { if (cause.name !== 'AbortError') setListingsStatus('error'); });
+    return () => controller.abort();
+  }, [currentUser._id]);
+
+  const changeAvatar = async (file) => {
     if (!file) return;
-    setUploadingImage(true);
-    setFileUploadError(false);
-    try {
-      const url = await uploadImage(file);
-      setFormData((current) => ({ ...current, avatar: url }));
-    } catch (error) {
-      setFileUploadError(error.message);
-    } finally {
-      setUploadingImage(false);
-    }
+    setError(''); setMessage(''); setUploading(true);
+    try { const avatar = await uploadImage(file); setForm((current) => ({ ...current, avatar })); setMessage('Photo ready. Save changes to update your profile.'); }
+    catch (cause) { setError(cause.message); }
+    finally { setUploading(false); }
   };
 
-  const handleChange = (e) => {
-    setFormData({ ...formData, [e.target.id]: e.target.value });
-  };
-
-  const handleSubmit = async (e) => {
-    e.preventDefault();
+  const save = async (event) => {
+    event.preventDefault(); setError(''); setMessage('');
+    if (form.password && form.password.length < 8) return setError('Password must be at least 8 characters.');
+    dispatch(updateUserStart());
     try {
-      dispatch(updateUserStart());
-      const res = await fetch(`/api/user/update/${currentUser._id}`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify(formData),
-      });
-      const data = await res.json();
-      if (data.success === false) {
-        dispatch(updateUserFailure(data.message));
-        return;
-      }
-
+      const payload = { username: form.username.trim(), email: form.email.trim(), avatar: form.avatar };
+      if (form.password) payload.password = form.password;
+      const response = await fetch(`/api/user/update/${currentUser._id}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.message || 'Could not save your profile.');
       dispatch(updateUserSuccess(data));
-      setUpdateSuccess(true);
-    } catch (error) {
-      dispatch(updateUserFailure(error.message));
-    }
+      setForm((current) => ({ ...current, password: '' }));
+      setMessage('Your profile has been updated.');
+    } catch (cause) { dispatch(updateUserFailure(cause.message)); setError(cause.message); }
   };
 
-  const handleDeleteUser = async () => {
-    if (!window.confirm("Delete your account and all your listings? This cannot be undone.")) return;
+  const signOut = async () => {
+    setError('');
     try {
-      dispatch(deleteUserStart());
-      const res = await fetch(`/api/user/delete/${currentUser._id}`, {
-        method: "DELETE",
-      });
-      const data = await res.json();
-      if (data.success === false) {
-        dispatch(deleteUserFailure(data.message));
-        return;
-      }
-      dispatch(deleteUserSuccess(data));
-    } catch (error) {
-      dispatch(deleteUserFailure(error.message));
-    }
+      const response = await fetch('/api/auth/signout');
+      if (!response.ok) throw new Error('Could not sign out. Please try again.');
+      dispatch(signOutUserSuccess()); navigate('/');
+    } catch (cause) { setError(cause.message); }
   };
 
-  const handleSignOut = async () => {
+  const deleteAccount = async () => {
+    if (!window.confirm('Delete your account and all its listings? This cannot be undone.')) return;
+    setError('');
     try {
-      dispatch(signOutUserStart());
-      const res = await fetch("/api/auth/signout");
-      const data = await res.json();
-      if (data.success === false) {
-        dispatch(deleteUserFailure(data.message));
-        return;
-      }
-      dispatch(deleteUserSuccess(data));
-    } catch (error) {
-      dispatch(deleteUserFailure(error.message));
-    }
+      const response = await fetch(`/api/user/delete/${currentUser._id}`, { method: 'DELETE' });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.message || 'Could not delete your account.');
+      dispatch(deleteUserSuccess()); navigate('/');
+    } catch (cause) { setError(cause.message); }
   };
 
-  const handleShowListings = async () => {
+  const deleteListing = async (listing) => {
+    if (!window.confirm(`Delete “${listing.name}”? This cannot be undone.`)) return;
+    setError('');
     try {
-      const res = await fetch(`/api/user/listings/${currentUser._id}`);
-      const data = await res.json();
-      if (data.success === false) {
-        setShowListingsError(true);
-        return;
-      }
-      setUserListings(data);
-    } catch (error) {
-      setShowListingsError(true);
-    }
+      const response = await fetch(`/api/listing/delete/${listing._id}`, { method: 'DELETE' });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.message || 'Could not delete the listing.');
+      setListings((current) => current.filter((item) => item._id !== listing._id));
+    } catch (cause) { setError(cause.message); }
   };
 
-  const handleListingDelete = async (listingId) => {
-    try {
-      const res = await fetch(`/api/listing/delete/${listingId}`,{
-        method: 'DELETE',
-      });
-      const data = await res.json();
-      if(data.success === false){
-        console.log(data.message);
-        return;
-      }
-      setUserListings((prev) => prev.filter((listing) => listing._id !== listingId));
-    } catch (error) {
-      console.log(error.message);
-    }
-  }
-
-  return (
-    <div className="app-page p-3 max-w-lg mx-auto">
-      <h1 className="text-3xl font-semibold text-center my-7">Profile</h1>
-      <form onSubmit={handleSubmit} className="flex flex-col gap-4">
-        <input
-          onChange={(e) => handleFileUpload(e.target.files[0])}
-          type="file"
-          ref={fileRef}
-          hidden
-          accept="image/*"
-        />
-        <img
-          onClick={() => fileRef.current.click()}
-          src={formData.avatar || currentUser.avatar}
-          alt="Profile"
-          className="rounded-full h-24 w-24 object-cover cursor-pointer self-center mt-2"
-        />
-        <p className="text-sm self-center">
-          {fileUploadError ? (
-            <span className="text-red-700">
-              {fileUploadError}
-            </span>
-          ) : uploadingImage ? (
-            <span className="text-slate-700">Uploading image...</span>
-          ) : formData.avatar ? (
-            <span className="text-green-700">Image successfully uploaded!</span>
-          ) : (
-            ""
-          )}
-        </p>
-        <input
-          type="text"
-          placeholder="Username"
-          className="border p-3 rounded-lg"
-          id="username"
-          defaultValue={currentUser.username}
-          onChange={handleChange}
-        />
-        <input
-          type="email"
-          placeholder="Email"
-          className="border p-3 rounded-lg"
-          id="email"
-          defaultValue={currentUser.email}
-          onChange={handleChange}
-        />
-        <input
-          type="password"
-          placeholder="Password"
-          className="border p-3 rounded-lg"
-          id="password"
-          onChange={handleChange}
-        />
-        <button
-          disabled={loading || uploadingImage}
-          className="bg-slate-700 text-white rounded-lg p-3 uppercase hover:opacity-95 disabled:opacity-80"
-        >
-          {loading ? "Loading..." : "Update"}
-        </button>
-
-        <Link
-          className="bg-green-700 text-white p-3 rounded-lg uppercase text-center hover:opacity-95"
-          to={"/create-listing"}
-        >
-          Create Listing
-        </Link>
-      </form>
-      <div className="flex justify-between mt-5">
-        <span
-          onClick={handleDeleteUser}
-          className="text-red-700 cursor-pointer"
-        >
-          Delete Account
-        </span>
-        <span onClick={handleSignOut} className="text-red-700 cursor-pointer">
-          Sign out
-        </span>
-      </div>
-      <p className="text-red-700 mt-5">{error ? error : ""}</p>
-      <p className="text-green-700 mt-5">
-        {updateSuccess ? "User is updated successfully!" : ""}
-      </p>
-      <button onClick={handleShowListings} className="text-green-700 w-full">
-        Show Listings
-      </button>
-      <p className="text-red-700 mt-5">
-        {showListingsError ? "Error showing listings" : ""}
-      </p>
-
-      {userListings && userListings.length > 0 && (
-        <div className='flex flex-col gap-4'>
-          <h1 className='text-center mt-7 text-2xl font-semibold'>
-            Your Listings
-          </h1>
-          {userListings.map((listing) => (
-            <div
-              key={listing._id}
-              className='border rounded-lg p-3 flex justify-between items-center gap-4'
-            >
-              <Link to={`/listing/${listing._id}`}>
-                <img
-                  src={listing.imageUrls[0]}
-                  alt='listing cover'
-                  className='h-16 w-16 object-contain'
-                />
-              </Link>
-              <Link
-                className='text-slate-700 font-semibold  hover:underline truncate flex-1'
-                to={`/listing/${listing._id}`}
-              >
-                <p>{listing.name}</p>
-              </Link>
-
-              <div className='flex flex-col item-center'>
-                <button
-                  onClick={() => handleListingDelete(listing._id)}
-                  className='text-red-700 uppercase'
-                >
-                  Delete
-                </button>
-                <Link to={`/update-listing/${listing._id}`}>
-                  <button className='text-green-700 uppercase'>Edit</button>
-                </Link>
-              </div>
-            </div>
-          ))}
-        </div>
-      )}
-    </div>
-  );
+  return <main className="account-page container">
+    <div className="account-heading"><div><span className="eyebrow">YOUR SPACE AT PRITAM ESTATE</span><h1>Welcome back, {currentUser.username}.</h1><p>Keep your profile current and your property listings ready to explore.</p></div><Link className="button button-primary" to="/create-listing"><FiPlus /> List a property</Link></div>
+    <div className="account-grid"><section className="account-card"><h2>Profile details</h2><p className="account-subtitle">The information tied to your account.</p>
+      <form onSubmit={save} className="account-form"><div className="avatar-row"><img src={form.avatar || '/profile-placeholder.svg'} alt="Your profile" onError={(event) => { event.currentTarget.src = '/profile-placeholder.svg'; }} /><div><strong>Profile photo</strong><p>JPG, PNG, WebP, AVIF, or GIF under 2 MB</p><input ref={fileRef} type="file" accept="image/jpeg,image/png,image/webp,image/avif,image/gif" hidden onChange={(event) => changeAvatar(event.target.files?.[0])} /><button type="button" className="avatar-upload" disabled={uploading} onClick={() => fileRef.current?.click()}><FiUploadCloud /> {uploading ? 'Uploading...' : 'Change photo'}</button></div></div>
+        <label className="form-field">Name<input type="text" value={form.username} onChange={(event) => setForm((current) => ({ ...current, username: event.target.value }))} required minLength={2} /></label>
+        <label className="form-field">Email address<input type="email" value={form.email} onChange={(event) => setForm((current) => ({ ...current, email: event.target.value }))} required /></label>
+        <label className="form-field">New password <small>Leave blank to keep your current password</small><input type="password" value={form.password} onChange={(event) => setForm((current) => ({ ...current, password: event.target.value }))} autoComplete="new-password" minLength={8} placeholder="At least 8 characters" /></label>
+        {message && <p className="form-success" role="status">{message}</p>}{error && <p className="form-error" role="alert">{error}</p>}
+        <button className="button button-primary" disabled={loading || uploading}>{loading ? 'Saving...' : 'Save profile'}</button>
+      </form><div className="account-secondary"><button type="button" onClick={signOut}><FiLogOut /> Sign out</button><button type="button" className="danger" onClick={deleteAccount}><FiTrash2 /> Delete account</button></div>
+    </section><section className="account-card account-listings"><div className="account-listings-head"><div><h2>Your listings</h2><p className="account-subtitle">Manage the homes you have shared.</p></div><span>{listings.length}</span></div>
+      {listingsStatus === 'loading' && <div className="account-empty">Loading your listings...</div>}
+      {listingsStatus === 'error' && <div className="account-empty">Listings could not be loaded. Please refresh this page.</div>}
+      {listingsStatus === 'ready' && !listings.length && <div className="account-empty"><strong>No properties yet</strong><p>Your first listing is just a few details away.</p><Link className="button button-outline" to="/create-listing">Create a listing <FiArrowRight /></Link></div>}
+      {listingsStatus === 'ready' && listings.map((listing) => <article className="account-listing" key={listing._id}><Link to={`/listing/${listing._id}`} className="account-listing-image"><img src={listing.imageUrls?.[0] || '/property-placeholder.svg'} alt={listing.name} onError={(event) => { event.currentTarget.src = '/property-placeholder.svg'; }} /></Link><div><span className="account-listing-type">For {listing.type === 'sale' ? 'sale' : 'rent'}</span><Link to={`/listing/${listing._id}`} className="account-listing-name">{listing.name}</Link><p>{formatPrice(listing)}{listing.type === 'rent' ? ' / month' : ''}</p><div className="account-listing-actions"><Link to={`/update-listing/${listing._id}`}><FiEdit2 /> Edit</Link><button type="button" onClick={() => deleteListing(listing)}><FiTrash2 /> Delete</button></div></div></article>)}
+    </section></div>
+  </main>;
 }
-
-export default Profile;
