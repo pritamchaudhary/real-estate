@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import AiUsage from '../models/aiUsage.model.js';
 import Listing from '../models/listing.model.js';
-import { aiStatus, draftDescription, matchHomes } from '../controllers/ai.controller.js';
+import { aiStatus, aiUsage, draftDescription, matchHomes } from '../controllers/ai.controller.js';
 
 const facts = {
   name: 'Sunlit garden apartment',
@@ -15,7 +15,7 @@ const facts = {
   parking: false,
 };
 const draft = 'A furnished two-bedroom apartment with bright rooms and a comfortable living space near the garden. The home is located at 45 Garden Lane, Noida and includes one bathroom.';
-const envNames = ['AI_PROVIDER', 'AI_MODEL', 'NVIDIA_API_KEY', 'ANTHROPIC_API_KEY'];
+const envNames = ['AI_PROVIDER', 'AI_MODEL', 'NVIDIA_API_KEY', 'ANTHROPIC_API_KEY', 'AI_DAILY_LIMIT'];
 
 function configure(t, values) {
   const previous = Object.fromEntries(envNames.map((name) => [name, process.env[name]]));
@@ -33,7 +33,7 @@ test('AI assistant stays disabled without a server key', (t) => {
   configure(t, {});
   const { res, read } = responseRecorder();
   aiStatus({}, res);
-  assert.deepEqual(read(), { enabled: false });
+  assert.deepEqual(read(), { enabled: false, dailyLimit: 10 });
 });
 
 for (const provider of ['nvidia', 'anthropic']) {
@@ -48,7 +48,7 @@ for (const provider of ['nvidia', 'anthropic']) {
     });
     const { res, read } = responseRecorder();
     await draftDescription({ user: { id: 'owner-id' }, body: facts }, res, (error) => { throw error; });
-    assert.deepEqual(read(), { draft });
+    assert.deepEqual(read(), { draft, remaining: 9 });
     assert.equal(request.options.headers[provider === 'nvidia' ? 'Authorization' : 'x-api-key'], provider === 'nvidia' ? 'Bearer test-key' : 'test-key');
     assert.equal(JSON.parse(request.options.body).model, 'test-model');
     assert.match(request.options.body, /Sunlit garden apartment/);
@@ -70,7 +70,7 @@ test('AI provider failures refund the daily draft allowance', async (t) => {
   assert.equal(refunded, true);
 });
 
-test('AI draft allowance blocks a fourth request before calling the provider', async (t) => {
+test('AI draft allowance blocks an exhausted request before calling the provider', async (t) => {
   configure(t, { AI_PROVIDER: 'nvidia', AI_MODEL: 'test-model', NVIDIA_API_KEY: 'test-key' });
   t.mock.method(AiUsage, 'init', async () => {});
   t.mock.method(AiUsage, 'findOneAndUpdate', async () => null);
@@ -101,9 +101,65 @@ test('AI home matching returns only IDs from current listings in model order', a
   });
   const { res, read } = responseRecorder();
   await matchHomes({ user: { id: 'buyer-id' }, body: { query: 'A three-bedroom rental in Gurgaon' } }, res, (error) => { throw error; });
-  assert.deepEqual(read().listings.map((listing) => listing.name), ['City apartment', 'Garden apartment']);
+  assert.deepEqual(read().listings.map((listing) => listing.name), ['City apartment']);
   assert.equal(read().considered, 2);
+  assert.equal(read().remaining, 9);
   assert.equal(body.reasoning_budget, 0);
   assert.equal(body.stream, false);
   assert.doesNotMatch(body.messages[1].content, /private-owner/);
+});
+
+test('a greeting returns guidance without fetching listings, calling AI, or using allowance', async (t) => {
+  configure(t, { AI_PROVIDER: 'nvidia', AI_MODEL: 'test-model', NVIDIA_API_KEY: 'test-key' });
+  t.mock.method(Listing, 'find', () => { throw new Error('Listings should not load'); });
+  t.mock.method(AiUsage, 'findOneAndUpdate', () => { throw new Error('Allowance should not change'); });
+  t.mock.method(globalThis, 'fetch', () => { throw new Error('AI should not be called'); });
+  const { res, read } = responseRecorder();
+  await matchHomes({ user: { id: 'buyer-id' }, body: { query: 'hi how are you ?' } }, res, (error) => { throw error; });
+  assert.equal(read().kind, 'guidance');
+  assert.match(read().message, /location/i);
+  assert.equal(read().listings, undefined);
+});
+
+test('a vague home request asks for search details without using allowance', async (t) => {
+  configure(t, { AI_PROVIDER: 'nvidia', AI_MODEL: 'test-model', NVIDIA_API_KEY: 'test-key' });
+  t.mock.method(AiUsage, 'findOneAndUpdate', () => { throw new Error('Allowance should not change'); });
+  const { res, read } = responseRecorder();
+  await matchHomes({ user: { id: 'buyer-id' }, body: { query: 'I want a home' } }, res, (error) => { throw error; });
+  assert.equal(read().kind, 'guidance');
+});
+
+test('usage reports remaining requests from the configured daily limit', async (t) => {
+  configure(t, { AI_DAILY_LIMIT: '12' });
+  t.mock.method(AiUsage, 'findOne', () => ({ lean: async () => ({ count: 3 }) }));
+  const { res, read } = responseRecorder();
+  await aiUsage({ user: { id: 'buyer-id' } }, res, (error) => { throw error; });
+  assert.equal(read().remaining, 9);
+  assert.equal(read().dailyLimit, 12);
+  assert.ok(Date.parse(read().resetsAt));
+});
+
+test('an account that used three requests still has seven under the new default', async (t) => {
+  configure(t, {});
+  t.mock.method(AiUsage, 'findOne', () => ({ lean: async () => ({ count: 3 }) }));
+  const { res, read } = responseRecorder();
+  await aiUsage({ user: { id: 'buyer-id' } }, res, (error) => { throw error; });
+  assert.equal(read().remaining, 7);
+  assert.equal(read().dailyLimit, 10);
+});
+
+test('home matching removes listings above a stated budget', async (t) => {
+  configure(t, { AI_PROVIDER: 'nvidia', AI_MODEL: 'test-model', NVIDIA_API_KEY: 'test-key' });
+  const listings = [
+    { _id: '000000000000000000000001', name: 'Within budget', address: 'Delhi', type: 'rent', bedrooms: 2, regularPrice: 2000, currency: 'USD', parking: true, furnished: true },
+    { _id: '000000000000000000000002', name: 'Too expensive', address: 'Delhi', type: 'rent', bedrooms: 2, regularPrice: 3500, currency: 'USD', parking: true, furnished: true },
+    { _id: '000000000000000000000003', name: 'No parking', address: 'Delhi', type: 'rent', bedrooms: 2, regularPrice: 2000, currency: 'USD', parking: false, furnished: true },
+  ];
+  t.mock.method(Listing, 'find', () => ({ sort() { return this; }, limit() { return this; }, select() { return this; }, lean: async () => listings }));
+  t.mock.method(AiUsage, 'init', async () => {});
+  t.mock.method(AiUsage, 'findOneAndUpdate', async () => ({ count: 1 }));
+  t.mock.method(globalThis, 'fetch', async () => ({ ok: true, json: async () => ({ choices: [{ message: { content: '{"ids":["000000000000000000000001","000000000000000000000002","000000000000000000000003"]}' } }] }) }));
+  const { res, read } = responseRecorder();
+  await matchHomes({ user: { id: 'buyer-id' }, body: { query: 'A furnished two-bedroom rental in Delhi under 2500 USD with parking' } }, res, (error) => { throw error; });
+  assert.deepEqual(read().listings.map((listing) => listing.name), ['Within budget']);
 });
