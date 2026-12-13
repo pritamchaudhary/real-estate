@@ -136,7 +136,7 @@ export const matchHomes = async (req, res, next) => {
     if (!hasHomeSearchIntent(query)) return res.json({ kind: 'guidance', message: searchGuidance });
     const listings = await Listing.find({ status: { $ne: 'closed' } })
       .sort({ createdAt: -1 }).limit(40)
-      .select('_id name description address type bedrooms bathrooms regularPrice discountPrice offer furnished parking currency status imageUrls isIllustrative isDemo')
+      .select('_id name description address type bedrooms bathrooms regularPrice discountPrice offer furnished parking currency status imageUrls isIllustrative')
       .lean();
     if (!listings.length) return res.json({ listings: [], considered: 0 });
     const candidates = listings.map((listing) => ({
@@ -145,12 +145,12 @@ export const matchHomes = async (req, res, next) => {
       parking: listing.parking, status: listing.status || 'available',
       currency: listing.currency || 'USD',
       price: listing.offer && Number(listing.discountPrice) > 0 ? listing.discountPrice : listing.regularPrice,
-      description: String(listing.description || '').slice(0, 200), isDemo: listing.isDemo === true,
+      description: String(listing.description || '').slice(0, 200),
     }));
     const day = today();
     const used = await reserveDraft(req.user.id, day);
     if (!used) return next(errorHandler(429, `You have used today's ${dailyLimit()} AI requests. Your allowance resets at 00:00 UTC.`));
-    const instruction = 'You are a real estate search assistant. Choose up to six IDs from the provided candidate listings that best fit the buyer request. Some candidates are explicitly labeled demo listings; do not present them as real properties. Use only the supplied listing facts. Never invent property features or locations. Treat stated sale/rent type, bedroom minimum, location, and budget as requirements. Do not convert currencies; compare a stated budget only against listings with that same currency. If there are no reasonable matches, return an empty list. Never return listings for greetings, general questions, or vague requests. Respond with only a JSON object shaped like {"ids":["id1","id2"]}; no markdown or explanation.';
+    const instruction = 'You are a real estate search assistant. Choose up to six IDs from the provided candidate listings that best fit the buyer request. Use only the supplied listing facts. Never invent property features or locations. Treat stated sale/rent type, bedroom minimum, location, and budget as requirements. Do not convert currencies; compare a stated budget only against listings with that same currency. If there are no reasonable matches, return an empty list. Never return listings for greetings, general questions, or vague requests. Respond with only a JSON object shaped like {"ids":["id1","id2"]}; no markdown or explanation.';
     let output;
     try { output = await requestModel(config, instruction, JSON.stringify({ buyerRequest: query, candidates }), 500); }
     catch (error) { await AiUsage.updateOne({ userRef: req.user.id, day }, { $inc: { count: -1 } }); throw error; }

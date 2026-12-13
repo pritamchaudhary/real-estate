@@ -10,9 +10,8 @@ export const createInquiry = async (req, res, next) => {
     const message = typeof req.body.message === 'string' ? req.body.message.trim() : '';
     if (!mongoose.isValidObjectId(listingId) || message.length < 20 || message.length > 2000)
       return next(errorHandler(400, 'Enter a message between 20 and 2000 characters.'));
-    const listing = await Listing.findById(listingId).select('userRef status isDemo');
+    const listing = await Listing.findById(listingId).select('userRef status');
     if (!listing) return next(errorHandler(404, 'Listing not found.'));
-    if (listing.isDemo) return next(errorHandler(409, 'This is a demo listing and cannot receive inquiries.'));
     if (listing.status === 'closed') return next(errorHandler(409, 'This property is no longer available.'));
     if (listing.userRef === req.user.id) return next(errorHandler(400, 'You cannot inquire about your own listing.'));
     const buyer = await User.findById(req.user.id).select('_id');
