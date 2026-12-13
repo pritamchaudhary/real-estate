@@ -3,7 +3,7 @@ name: CI
 on:
   pull_request:
   push:
-    branches: [main]
+    branches: [main, 'improve/**']
 
 permissions:
   contents: read
@@ -12,8 +12,8 @@ jobs:
   build-and-check:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v6
-      - uses: actions/setup-node@v7
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
         with:
           node-version-file: .node-version
           cache: npm
@@ -24,5 +24,7 @@ jobs:
         run: npm run build
       - name: Lint client
         run: npm run lint --prefix client
+      - name: Test server behavior
+        run: npm test
       - name: Check server syntax
         run: find api -name '*.js' -print0 | xargs -0 -n1 node --check

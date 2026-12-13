@@ -2,6 +2,9 @@ import Listing from "../models/listing.model.js";
 import User from "../models/user.model.js";
 import { errorHandler } from "../utils/error.js";
 import bcryptjs from "bcryptjs";
+import Inquiry from '../models/inquiry.model.js';
+import AiUsage from '../models/aiUsage.model.js';
+import mongoose from 'mongoose';
 
 export const test = (req, res) => {
   res.json({
@@ -25,7 +28,7 @@ export const updateUser = async (req, res, next) => {
     const updatedUser = await User.findByIdAndUpdate(
       req.params.id,
       { $set: updates },
-      { new: true, runValidators: true }
+      { returnDocument: 'after', runValidators: true }
     );
     if (!updatedUser) return next(errorHandler(404, 'Account not found.'));
     const { password: _password, ...rest } = updatedUser._doc;
@@ -40,6 +43,8 @@ export const deleteUser = async (req, res, next) => {
     return next(errorHandler(401, "You can only delete your own account!"));
   try {
     await Listing.deleteMany({ userRef: req.params.id });
+    await Inquiry.deleteMany({ $or: [{ ownerRef: req.params.id }, { buyerRef: req.params.id }] });
+    await AiUsage.deleteMany({ userRef: req.params.id });
     await User.findByIdAndDelete(req.params.id);
     res.clearCookie("access_token");
     res.status(200).json("User has been deleted!");
@@ -64,16 +69,31 @@ export const getMyListings = async (req, res, next) => {
   }
 };
 
-export const getUser = async (req, res, next) => {
+export const importSavedListings = async (req, res, next) => {
   try {
-    const user = await User.findById(req.params.id);
+    if (!Array.isArray(req.body.ids) || req.body.ids.length > 100 || req.body.ids.some((id) => !mongoose.isValidObjectId(id)))
+      return next(errorHandler(400, 'Choose up to 100 valid listings.'));
+    const ids = [...new Set(req.body.ids)];
+    const existing = await Listing.find({ _id: { $in: ids } }).select('_id').lean();
+    const updated = await User.findByIdAndUpdate(req.user.id,
+      { $addToSet: { savedListingIds: { $each: existing.map((listing) => listing._id) } } },
+      { returnDocument: 'after' });
+    if (!updated) return next(errorHandler(401, 'Account not found.'));
+    return res.status(200).json(updated.savedListingIds);
+  } catch (error) { next(error); }
+};
 
-    if (!user) return next(errorHandler(404, "User not found!"));
-
-    const { password: pass, ...rest } = user._doc;
-
-    res.status(200).json(rest);
-  } catch (error) {
-    next(error);
-  }
+export const updateSavedListing = async (req, res, next) => {
+  try {
+    if (!mongoose.isValidObjectId(req.params.id) || typeof req.body.saved !== 'boolean')
+      return next(errorHandler(400, 'Choose a valid listing and save state.'));
+    if (req.body.saved && !(await Listing.exists({ _id: req.params.id })))
+      return next(errorHandler(404, 'This listing is no longer available.'));
+    const change = req.body.saved
+      ? { $addToSet: { savedListingIds: req.params.id } }
+      : { $pull: { savedListingIds: req.params.id } };
+    const updated = await User.findByIdAndUpdate(req.user.id, change, { returnDocument: 'after' });
+    if (!updated) return next(errorHandler(401, 'Account not found.'));
+    return res.status(200).json({ saved: req.body.saved });
+  } catch (error) { next(error); }
 };

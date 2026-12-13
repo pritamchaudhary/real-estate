@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { signInSuccess, signOutUserSuccess } from '../redux/user/userSlice';
 import { useLocation, useNavigate } from 'react-router-dom';
+import { mergeGuestSaved } from '../utils/savedListings';
 
 export default function SessionCheck() {
   const userId = useSelector((state) => state.user.currentUser?._id);
@@ -20,7 +21,7 @@ export default function SessionCheck() {
           dispatch(signOutUserSuccess());
           return;
         }
-        if (response.ok) dispatch(signInSuccess(await response.json()));
+        if (response.ok) dispatch(signInSuccess(await mergeGuestSaved(await response.json())));
       })
       .catch(() => {});
     return () => controller.abort();

@@ -4,6 +4,7 @@ import { useDispatch } from 'react-redux';
 import { FiArrowRight, FiEye, FiEyeOff, FiHome, FiKey, FiSearch } from 'react-icons/fi';
 import { signInStart, signInSuccess, SignInFailure } from '../redux/user/userSlice';
 import OAuth from './OAuth';
+import { mergeGuestSaved } from '../utils/savedListings';
 
 /* eslint-disable react/prop-types */
 export default function AuthPage({ mode }) {
@@ -32,7 +33,7 @@ export default function AuthPage({ mode }) {
       const data = await response.json();
       if (!response.ok) throw new Error(data.message || 'Please try again.');
       if (signup) navigate('/sign-in?created=1');
-      else { dispatch(signInSuccess(data)); navigate(redirectTo); }
+      else { dispatch(signInSuccess(await mergeGuestSaved(data))); navigate(redirectTo); }
     } catch (cause) {
       setError(cause.message);
       if (!signup) dispatch(SignInFailure(cause.message));
@@ -45,7 +46,7 @@ export default function AuthPage({ mode }) {
     <h1>{signup ? 'A new place starts here.' : 'Welcome home.'}</h1>
     <p className="auth-intro">{signup ? 'Create an account to list a property and connect with people looking for their next home.' : 'Sign in to manage your listings and reach out about homes you love.'}</p>
     {params.get('created') === '1' && !signup && <p className="form-success" role="status">Account created. You can sign in now.</p>}
-    {location.state?.sessionExpired && !signup && <p className="form-error" role="alert">Your session has expired. Sign in again to manage your listings.</p>}
+    {location.state?.sessionExpired && !signup && <p className="form-error" role="alert">Your session has expired. Sign in again to continue.</p>}
     <form onSubmit={submit} className="auth-form">
       {signup && <label className="form-field">Your name<input type="text" value={fields.username} onChange={(e) => update('username', e.target.value)} autoComplete="username" required minLength={2} placeholder="How should we call you?" /></label>}
       <label className="form-field">Email address<input type="email" value={fields.email} onChange={(e) => update('email', e.target.value)} autoComplete="email" required placeholder="you@example.com" /></label>

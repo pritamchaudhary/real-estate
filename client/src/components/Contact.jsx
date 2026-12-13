@@ -1,26 +1,33 @@
-import { useEffect, useState } from 'react';
-import { FiCopy, FiMail } from 'react-icons/fi';
+import { useState } from 'react';
+import { FiSend } from 'react-icons/fi';
+import { useNavigate } from 'react-router-dom';
+import { useDispatch } from 'react-redux';
+import { signOutUserSuccess } from '../redux/user/userSlice';
 
 /* eslint-disable react/prop-types */
 export default function Contact({ listing }) {
-  const [owner, setOwner] = useState(null);
-  const [status, setStatus] = useState('loading');
+  const navigate = useNavigate();
+  const dispatch = useDispatch();
   const [message, setMessage] = useState('');
-  const [copied, setCopied] = useState(false);
-  useEffect(() => {
-    const controller = new AbortController();
-    fetch(`/api/user/${listing.userRef}`, { signal: controller.signal })
-      .then(async (response) => { const data = await response.json(); if (!response.ok) throw new Error(data.message || 'Owner unavailable'); return data; })
-      .then((data) => { setOwner(data); setStatus('ready'); })
-      .catch((error) => { if (error.name !== 'AbortError') setStatus('error'); });
-    return () => controller.abort();
-  }, [listing.userRef]);
-  const copyEmail = async () => {
-    try { await navigator.clipboard.writeText(owner.email); setCopied(true); setTimeout(() => setCopied(false), 2500); }
-    catch { setCopied(false); }
+  const [sending, setSending] = useState(false);
+  const [sent, setSent] = useState(false);
+  const [error, setError] = useState('');
+  const send = async (event) => {
+    event.preventDefault();
+    setSending(true); setError('');
+    try {
+      const response = await fetch('/api/inquiry', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ listingId: listing._id, message }) });
+      if (response.status === 401 || response.status === 403) {
+        navigate('/sign-in', { state: { from: `/listing/${listing._id}`, sessionExpired: true }, replace: true });
+        dispatch(signOutUserSuccess());
+        return;
+      }
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.message || 'Your inquiry could not be sent.');
+      setSent(true);
+    } catch (cause) { setError(cause.message); }
+    finally { setSending(false); }
   };
-  if (status === 'loading') return <p>Finding the listing owner...</p>;
-  if (status === 'error') return <p role="alert">Owner contact details could not be loaded. Please try again.</p>;
-  const mailto = `mailto:${owner.email}?subject=${encodeURIComponent('Regarding ' + listing.name)}&body=${encodeURIComponent(message.trim())}`;
-  return <div className="contact-form"><h3>Ask {owner.username} about this home</h3><p>Share a little about your interest. Your email app will open with this message ready to send.</p><label htmlFor="owner-message">Your message</label><textarea id="owner-message" rows="4" maxLength={2000} value={message} onChange={(event) => setMessage(event.target.value)} placeholder="Hello, I would love to learn more about this property..." /><a href={message.trim() ? mailto : undefined} aria-disabled={!message.trim()} onClick={(event) => { if (!message.trim()) event.preventDefault(); }} className={`button button-primary contact-button ${!message.trim() ? 'is-disabled' : ''}`}><FiMail /> Open email app</a><button type="button" className="contact-copy" onClick={copyEmail}><FiCopy /> {copied ? 'Email copied' : 'Copy owner email'}</button></div>;
+  if (sent) return <div className="contact-form"><h3>Inquiry sent</h3><p role="status">The owner can now read your message in their Pritam Estate inbox. They may reply using your account email.</p></div>;
+  return <form className="contact-form" onSubmit={send}><h3>Ask about this home</h3><p>Your message goes to the owner&apos;s Pritam Estate inbox. They can reply to your account email.</p><label htmlFor="owner-message">Your message</label><textarea id="owner-message" rows="4" minLength={20} maxLength={2000} required value={message} onChange={(event) => setMessage(event.target.value)} placeholder="Hello, I would like to arrange a viewing. Is this property still available?" /><small>{message.trim().length}/2000 characters · minimum 20</small>{error && <p className="form-error" role="alert">{error}</p>}<button type="submit" className="button button-primary contact-button" disabled={sending || message.trim().length < 20}><FiSend /> {sending ? 'Sending...' : 'Send inquiry'}</button></form>;
 }

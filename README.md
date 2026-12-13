@@ -1,6 +1,16 @@
 # Pritam Estate
 
-A real estate marketplace for browsing, saving, posting, and contacting owners about homes for sale or rent. React and Vite power the client; Express and MongoDB power the API. Images use Cloudinary, and Google sign-in uses Firebase Authentication. Saved homes are kept in the visitor's browser and need no account.
+A real estate marketplace for browsing, saving, posting, and contacting owners about homes for sale or rent. React and Vite power the client; Express and MongoDB power the API. Images use Cloudinary, and Google sign-in uses Firebase Authentication. Guests can save homes in their browser. Signed-in users keep their shortlist in their account, and guest saves are imported when they sign in.
+
+Owners can set a listing to available, pending, or sold/rented, upload an optional floor plan image, and manage buyer inquiries in My Account. Listings marked sold or rented are omitted from the normal search, though their detail pages remain available to people with the link. The location button opens a map search for the owner-provided address; it is not a verified geocode. Inquiries are stored in MongoDB, visible to the owner, and answered by email. No email delivery provider is required.
+
+Listing owners choose USD, INR, GBP, or EUR when entering prices. Existing records still display as USD until their owners edit them. Search requires a selected currency for price filters and price sorting so unrelated currencies are not compared directly. The representative images for older listings remain labeled as illustrations and should be replaced with actual property photos by their owners.
+
+The homepage highlights listings with fuller titles, addresses, descriptions, and real photos when available. This is a completeness ranking, not a verification of property facts.
+
+The optional AI writing assistant drafts listing descriptions from owner-entered facts for review; it never publishes automatically. AI Home Match is visible from the main navigation and homepage. Signed-in visitors can describe their preferred home and receive up to six matches selected from the latest 40 active listings. The response contains only listings that exist in MongoDB; the model cannot create new properties. Both features share a limit of three requests per account per UTC day, and failed provider requests are refunded.
+
+To enable AI, set `AI_PROVIDER` to `nvidia` or `anthropic`, set `AI_MODEL` to a model ID available to your account, and set **only** the matching server-side `NVIDIA_API_KEY` or `ANTHROPIC_API_KEY` in the Render Web Service environment. For NVIDIA's `nvidia/nemotron-3.5-lightning-30b-a3b`, the server disables reasoning to keep short answers usable. Do not put AI keys in the Static Site, `client/.env`, or a `VITE_*` variable. With no AI configuration, Home Match explains that it is unavailable and the writing assistant stays hidden. Set a spend limit with your provider as an additional cost safeguard.
 
 ## Local development
 

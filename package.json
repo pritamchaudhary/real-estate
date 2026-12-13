@@ -8,6 +8,7 @@
     "dev": "nodemon api/index.js",
     "start": "node api/index.js",
     "build": "node scripts/build-client.mjs",
+    "test": "node --test api/__tests__/*.test.js",
     "replace:broken-images": "node scripts/replace-broken-images.mjs"
   },
   "keywords": [],
