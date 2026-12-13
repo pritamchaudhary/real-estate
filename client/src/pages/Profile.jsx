@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useDispatch, useSelector } from 'react-redux';
 import { FiArrowRight, FiEdit2, FiLogOut, FiPlus, FiTrash2, FiUploadCloud } from 'react-icons/fi';
-import { updateUserStart, updateUserSuccess, updateUserFailure, deleteUserSuccess, signOutUserSuccess } from '../redux/user/userSlice';
+import { updateUserStart, updateUserSuccess, updateUserFailure, deleteUserSuccess, signOutUserSuccess, setSavedListing } from '../redux/user/userSlice';
 import { uploadImage } from '../utils/uploadImage';
 import { formatPrice } from '../utils/formatPrice';
 import InquiryInbox from '../components/InquiryInbox';
@@ -96,6 +96,7 @@ export default function Profile() {
       const data = await response.json();
       if (!response.ok) throw new Error(data.message || 'Could not delete the listing.');
       setListings((current) => current.filter((item) => item._id !== listing._id));
+      dispatch(setSavedListing({ id: listing._id, saved: false }));
     } catch (cause) { setError(cause.message); }
   };
 
