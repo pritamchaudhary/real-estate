@@ -98,7 +98,7 @@ export default function Search() {
         {filterError && <p className="form-error" role="alert">{filterError}</p>}<button className="button button-primary filter-submit"><FiSearch /> Show properties</button><button className="filter-reset" type="button" onClick={reset}>Clear filters</button>
       </form>
     </aside>
-    <section className="results-panel"><div className="results-heading"><div><span className="eyebrow">YOUR RESULTS</span><h2>{filters.availability === 'all' ? 'All properties' : 'Available properties'}</h2></div>{status === 'ready' && <span>{listings.length}{hasMore ? '+' : ''} homes</span>}</div>{listings.some((listing) => listing.isDemo) && <p className="demo-collection-note">Listings marked <strong>Demo</strong> are fictional examples and cannot receive inquiries.</p>}
+    <section className="results-panel"><div className="results-heading"><div><span className="eyebrow">YOUR RESULTS</span><h2>{filters.availability === 'all' ? 'All properties' : 'Available properties'}</h2></div>{status === 'ready' && <span>{listings.length}{hasMore ? '+' : ''} homes</span>}</div>
       {status === 'loading' && <div className="state-panel">Searching homes...</div>}
       {status === 'error' && <div className="state-panel" role="alert">{filterError || 'We could not load properties. Please try again.'}</div>}
       {status !== 'loading' && status !== 'error' && listings.length === 0 && <div className="state-panel"><h3>No homes match these filters</h3><p>Try a broader search or remove a few filters.</p></div>}

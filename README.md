@@ -2,9 +2,9 @@
 
 A real estate marketplace for browsing, saving, posting, and contacting owners about homes for sale or rent. React and Vite power the client; Express and MongoDB power the API. Images use Cloudinary, and Google sign-in uses Firebase Authentication. Guests can save homes in their browser. Signed-in users keep their shortlist in their account, and guest saves are imported when they sign in.
 
-Owners can set a listing to available, pending, or sold/rented, upload an optional floor plan image, and manage buyer inquiries in My Account. Listings marked sold or rented are omitted from the normal search, though their detail pages remain available to people with the link. The location button opens a map search for the owner-provided address; it is not a verified geocode. Inquiries are stored in MongoDB, visible to the owner, and answered by email. No email delivery provider is required.
+Owners can set a listing to available, pending, or sold/rented, upload an optional floor plan image, and manage buyer inquiries in My Account. Listings marked sold or rented are omitted from the normal search, though their detail pages remain available to people with the link. Each property page embeds an interactive map search for the owner-provided address and offers a link to Google Maps. This is an area search, not a verified property pin. Inquiries are stored in MongoDB, visible to the owner, and answered by email. No email delivery provider is required.
 
-Listing owners choose USD, INR, GBP, or EUR when entering prices. Existing records still display as USD until their owners edit them. Search requires a selected currency for price filters and price sorting so unrelated currencies are not compared directly. The representative images for older listings remain labeled as illustrations and should be replaced with actual property photos by their owners.
+Listing owners choose USD, INR, GBP, or EUR when entering prices. Search requires a selected currency for price filters and price sorting so unrelated currencies are not compared directly. The current portfolio collection uses INR values; they are presentation content, not verified market prices.
 
 The homepage highlights listings with fuller titles, addresses, descriptions, and real photos when available. This is a completeness ranking, not a verification of property facts.
 
@@ -68,17 +68,17 @@ Render free web services sleep when idle, so API requests after inactivity can t
 
 ## Images
 
-New listing and profile images upload to the `real-estate` folder in Cloudinary. Firebase remains in use only for Google sign-in. The 13 listings whose original Firebase images became unavailable were given generated architectural illustrations stored in the same Cloudinary folder. These images are labeled as illustrative on listing cards and details; they do not depict the specific properties. If you have actual photos, upload them through the listing's Edit page. The first real photo upload replaces the illustration automatically.
+New listing and profile images upload to the `real-estate` folder in Cloudinary. Firebase remains in use only for Google sign-in. The current portfolio collection uses generated representative imagery; it does not depict actual properties. An owner can replace an image through the listing's Edit page.
 
 The source illustrations are in `assets/representative/`; their Cloudinary URLs are in `assets/representative/cloudinary.json`. `npm run replace:broken-images` uploads any missing illustrations and replaces listings that still contain only Firebase Storage URLs. Before changing any listing, it saves its previous URLs under the Git ignored `.local/` directory. The script is safe to rerun; it skips listings already using Cloudinary.
 
 Cloudinary's API secret belongs only in the server environment and local `.env`, never in `client/.env` or a `VITE_*` variable.
 
-## Demo property collection
+## Portfolio property collection
 
-The 15 example homes in `assets/demo/listings.json` use generated representative images in `assets/demo/`. Their live images are stored in Cloudinary's `real-estate` folder; the URL map is `assets/demo/cloudinary.json`. Every example is flagged as a demo in listing cards, search, account, and detail views. The prices, addresses, images, and features are fictional examples. Inquiries and map directions are disabled for these listings.
+The 15 portfolio homes in `assets/portfolio/listings.json` use generated representative images in `assets/portfolio/`. Their live images are stored in Cloudinary's `real-estate` folder; the URL map is `assets/portfolio/cloudinary.json`. The site presents them using the normal listing flow, including prices, address maps, saved homes, and inquiries. A site-wide footer note makes clear that the property content is representative.
 
-To preview the replacement of the 13 historical listings, use `npm run demo:replace -- --account EMAIL`. After the updated app is deployed, use `npm run demo:replace -- --account EMAIL --apply`. The script changes only the 13 IDs in `assets/demo/replaced-listing-ids.json`, backs up their documents, inquiries, and saved-list references under the Git ignored `.local/` folder, creates the 15 examples in the selected account, and removes the historical listings. Rerunning it does not duplicate the examples. Keep the backup until the live site has been verified.
+To preview the update of those 15 records, use `npm run portfolio:activate -- --account EMAIL`. Add `--apply` to update them. The script matches the known names, account, prices, and Cloudinary images, backs up the previous records in the Git ignored `.local/` folder, and replaces their descriptions while removing the old demo flag. It is safe to rerun after completion.
 
 ## Checks
 

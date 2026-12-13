@@ -10,7 +10,7 @@
     "build": "node scripts/build-client.mjs",
     "test": "node --test api/__tests__/*.test.js",
     "replace:broken-images": "node scripts/replace-broken-images.mjs",
-    "demo:replace": "node scripts/replace-with-demo-listings.mjs"
+    "portfolio:activate": "node scripts/activate-portfolio-listings.mjs"
   },
   "keywords": [],
   "author": "",
