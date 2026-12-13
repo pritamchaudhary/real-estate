@@ -33,7 +33,7 @@ export const createListing = async (req, res, next) => {
   try {
     const problem = validateListing(req.body);
     if (problem) return next(errorHandler(400, problem));
-    const listing = await Listing.create({ ...req.body, isIllustrative: false, userRef: req.user.id });
+    const listing = await Listing.create({ ...req.body, isIllustrative: false, isDemo: false, userRef: req.user.id });
     return res.status(201).json(listing);
   } catch (error) {
     next(error);

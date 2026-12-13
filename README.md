@@ -74,6 +74,12 @@ The source illustrations are in `assets/representative/`; their Cloudinary URLs 
 
 Cloudinary's API secret belongs only in the server environment and local `.env`, never in `client/.env` or a `VITE_*` variable.
 
+## Demo property collection
+
+The 15 example homes in `assets/demo/listings.json` use generated representative images in `assets/demo/`. Their live images are stored in Cloudinary's `real-estate` folder; the URL map is `assets/demo/cloudinary.json`. Every example is flagged as a demo in listing cards, search, account, and detail views. The prices, addresses, images, and features are fictional examples. Inquiries and map directions are disabled for these listings.
+
+To preview the replacement of the 13 historical listings, use `npm run demo:replace -- --account EMAIL`. After the updated app is deployed, use `npm run demo:replace -- --account EMAIL --apply`. The script changes only the 13 IDs in `assets/demo/replaced-listing-ids.json`, backs up their documents, inquiries, and saved-list references under the Git ignored `.local/` folder, creates the 15 examples in the selected account, and removes the historical listings. Rerunning it does not duplicate the examples. Keep the backup until the live site has been verified.
+
 ## Checks
 
 GitHub Actions runs the production build, frontend lint, and server syntax checks for pull requests and commits to `main`. It needs no production secrets. After merging, set the existing Render service's **Settings → Auto-Deploy** to **After CI Checks Pass** so Render deploys only a passing commit. Render's Git connection handles deployment; a separate deploy key or GitHub deployment action is unnecessary. Keep Render's health check at `/api/health`.
