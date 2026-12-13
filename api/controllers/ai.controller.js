@@ -9,20 +9,69 @@ const providerConfig = () => {
   return provider && model && key ? { provider, model, key } : null;
 };
 
-export const aiStatus = (_req, res) => res.json({ enabled: Boolean(providerConfig()) });
+const dailyLimit = () => {
+  const configured = Number.parseInt(process.env.AI_DAILY_LIMIT || '10', 10);
+  return Number.isFinite(configured) ? Math.max(1, Math.min(50, configured)) : 10;
+};
+const today = () => new Date().toISOString().slice(0, 10);
+const resetsAt = () => new Date(Date.parse(`${today()}T00:00:00.000Z`) + 86400000).toISOString();
+
+export const aiStatus = (_req, res) => res.json({ enabled: Boolean(providerConfig()), dailyLimit: dailyLimit() });
+
+export const aiUsage = async (req, res, next) => {
+  try {
+    const usage = await AiUsage.findOne({ userRef: req.user.id, day: today() }).lean();
+    return res.json({ remaining: Math.max(0, dailyLimit() - (usage?.count || 0)), dailyLimit: dailyLimit(), resetsAt: resetsAt() });
+  } catch (error) { next(error); }
+};
 
 const reserveDraft = async (userId, day) => {
   await AiUsage.init();
-  const criteria = { userRef: userId, day, count: { $lt: 3 } };
+  const criteria = { userRef: userId, day, count: { $lt: dailyLimit() } };
   const update = { $inc: { count: 1 } };
   let reserved = await AiUsage.findOneAndUpdate(criteria, update, { returnDocument: 'after' });
-  if (reserved) return true;
-  try { await AiUsage.create({ userRef: userId, day, count: 1 }); return true; }
+  if (reserved) return reserved.count;
+  try { await AiUsage.create({ userRef: userId, day, count: 1 }); return 1; }
   catch (error) {
     if (error.code !== 11000) throw error;
     reserved = await AiUsage.findOneAndUpdate(criteria, update, { returnDocument: 'after' });
-    return Boolean(reserved);
+    return reserved?.count || null;
   }
+};
+
+const hasHomeSearchIntent = (query) => {
+  const housing = /\b(?:home|house|apartment|flat|condo|villa|studio|loft|property|properties|real estate|rent|rental|lease|buy|purchase|bedrooms?|beds?|bhk|plot|land|townhouse|bungalow|penthouse|duplex)\b/i.test(query);
+  const detail = /\b(?:apartment|flat|condo|villa|studio|loft|plot|land|townhouse|bungalow|penthouse|duplex|furnished|parking|balcony|garden|pool|bathrooms?|\d+\s*(?:bhk|beds?|bedrooms?)|under|below|budget|up to|between|in\s+[a-z]{3,}|near\s+[a-z]{3,}|around\s+[a-z]{3,})\b/i.test(query);
+  return housing && detail;
+};
+
+const searchGuidance = 'Hi! I can help you find homes listed on Pritam Estate. Tell me a location and something you need, such as rent or buy, your budget, bedrooms, or parking.';
+
+const applyStatedRequirements = (listings, query) => {
+  const normalized = query.toLowerCase().replace(/\b(one|two|three|four|five|six|seven|eight|nine|ten)\b/g,
+    (word) => String(['one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'].indexOf(word) + 1));
+  const wantsRent = /\b(?:rent|rental|lease)\b/.test(normalized);
+  const wantsSale = /\b(?:buy|purchase|sale)\b/.test(normalized);
+  const bedrooms = normalized.match(/\b(\d+)\s*\+?\s*(?:-\s*)?(?:bedrooms?|beds?|bhk)\b/);
+  const bathrooms = normalized.match(/\b(\d+)\s*\+?\s*(?:-\s*)?(?:bathrooms?|baths?)\b/);
+  const needsParking = /\bparking\b/.test(normalized) && !/\b(?:no|without|not|don't need)\s+parking\b/.test(normalized);
+  const needsFurnished = /\bfurnished\b/.test(normalized) && !/\b(?:unfurnished|not furnished)\b/.test(normalized);
+  const city = normalized.match(/\bin\s+([a-z][a-z\s-]{2,}?)(?=\s+(?:with|under|below|for|at|and|that|which|near|around)\b|[,.!?]|$)/)?.[1]?.trim();
+  const budget = normalized.match(/\b(?:under|below|up to|at most|maximum|max)\s*(₹|\$|inr|usd|gbp|eur)?\s*([\d,]+(?:\.\d+)?)\s*(k|lakh|crore)?\s*(inr|usd|gbp|eur)?\b/);
+  const budgetCurrency = budget && (budget[1] || budget[4]);
+  const currency = budgetCurrency === '₹' ? 'INR' : budgetCurrency === '$' ? 'USD' : budgetCurrency?.toUpperCase();
+  const multiplier = budget?.[3] === 'k' ? 1000 : budget?.[3] === 'lakh' ? 100000 : budget?.[3] === 'crore' ? 10000000 : 1;
+  const maximum = budget ? Number(budget[2].replaceAll(',', '')) * multiplier : null;
+  return listings.filter((listing) => {
+    if (wantsRent !== wantsSale && listing.type !== (wantsRent ? 'rent' : 'sale')) return false;
+    if (bedrooms && Number(listing.bedrooms) < Number(bedrooms[1])) return false;
+    if (bathrooms && Number(listing.bathrooms) < Number(bathrooms[1])) return false;
+    if (needsParking && listing.parking !== true) return false;
+    if (needsFurnished && listing.furnished !== true) return false;
+    if (city && !String(listing.address || '').toLowerCase().includes(city)) return false;
+    if (currency && maximum > 0 && (listing.currency !== currency || Number(listing.offer && listing.discountPrice > 0 ? listing.discountPrice : listing.regularPrice) > maximum)) return false;
+    return true;
+  });
 };
 
 const requestModel = async (config, instruction, prompt, maxTokens) => {
@@ -68,12 +117,13 @@ export const draftDescription = async (req, res, next) => {
     const bathrooms = Number(req.body.bathrooms);
     if (name.length < 6 || name.length > 100 || description.length < 20 || description.length > 2000 || address.length < 3 || address.length > 200 || !Number.isInteger(bedrooms) || bedrooms < 1 || bedrooms > 20 || !Number.isInteger(bathrooms) || bathrooms < 1 || bathrooms > 20 || !['sale', 'rent'].includes(req.body.type))
       return next(errorHandler(400, 'Add a title, address, at least 20 characters of notes, and valid room counts first.'));
-    const day = new Date().toISOString().slice(0, 10);
-    if (!await reserveDraft(req.user.id, day)) return next(errorHandler(429, 'You have used today\'s three AI requests. Please try again tomorrow.'));
+    const day = today();
+    const used = await reserveDraft(req.user.id, day);
+    if (!used) return next(errorHandler(429, `You have used today's ${dailyLimit()} AI requests. Your allowance resets at 00:00 UTC.`));
     let draft;
     try { draft = await requestDraft(config, { name, description, address, bedrooms, bathrooms, type: req.body.type, furnished: req.body.furnished === true, parking: req.body.parking === true }); }
     catch (error) { await AiUsage.updateOne({ userRef: req.user.id, day }, { $inc: { count: -1 } }); throw error; }
-    return res.json({ draft });
+    return res.json({ draft, remaining: Math.max(0, dailyLimit() - used) });
   } catch (error) { next(error); }
 };
 
@@ -81,8 +131,9 @@ export const matchHomes = async (req, res, next) => {
   try {
     const config = providerConfig();
     if (!config) return next(errorHandler(503, 'AI home matching is not configured yet.'));
-    const query = typeof req.body.query === 'string' ? req.body.query.trim() : '';
-    if (query.length < 10 || query.length > 500) return next(errorHandler(400, 'Describe your ideal home in 10 to 500 characters.'));
+    const query = typeof req.body?.query === 'string' ? req.body.query.trim() : '';
+    if (!query || query.length > 500) return next(errorHandler(400, 'Write a message of up to 500 characters.'));
+    if (!hasHomeSearchIntent(query)) return res.json({ kind: 'guidance', message: searchGuidance });
     const listings = await Listing.find({ status: { $ne: 'closed' } })
       .sort({ createdAt: -1 }).limit(40)
       .select('_id name description address type bedrooms bathrooms regularPrice discountPrice offer furnished parking currency status imageUrls isIllustrative')
@@ -96,9 +147,10 @@ export const matchHomes = async (req, res, next) => {
       price: listing.offer && Number(listing.discountPrice) > 0 ? listing.discountPrice : listing.regularPrice,
       description: String(listing.description || '').slice(0, 200),
     }));
-    const day = new Date().toISOString().slice(0, 10);
-    if (!await reserveDraft(req.user.id, day)) return next(errorHandler(429, 'You have used today\'s three AI requests. Please try again tomorrow.'));
-    const instruction = 'You are a real estate search assistant. Choose up to six IDs from the provided candidate listings that best fit the buyer request. Use only the supplied listing facts. Never invent property features or locations. Do not convert currencies; compare a stated budget only against listings with that same currency. If there are no reasonable matches, return an empty list. Respond with only a JSON object shaped like {"ids":["id1","id2"]}; no markdown or explanation.';
+    const day = today();
+    const used = await reserveDraft(req.user.id, day);
+    if (!used) return next(errorHandler(429, `You have used today's ${dailyLimit()} AI requests. Your allowance resets at 00:00 UTC.`));
+    const instruction = 'You are a real estate search assistant. Choose up to six IDs from the provided candidate listings that best fit the buyer request. Use only the supplied listing facts. Never invent property features or locations. Treat stated sale/rent type, bedroom minimum, location, and budget as requirements. Do not convert currencies; compare a stated budget only against listings with that same currency. If there are no reasonable matches, return an empty list. Never return listings for greetings, general questions, or vague requests. Respond with only a JSON object shaped like {"ids":["id1","id2"]}; no markdown or explanation.';
     let output;
     try { output = await requestModel(config, instruction, JSON.stringify({ buyerRequest: query, candidates }), 500); }
     catch (error) { await AiUsage.updateOne({ userRef: req.user.id, day }, { $inc: { count: -1 } }); throw error; }
@@ -110,7 +162,7 @@ export const matchHomes = async (req, res, next) => {
       return next(errorHandler(502, 'The assistant could not match homes. Please try again.'));
     }
     const byId = new Map(listings.map((listing) => [String(listing._id), listing]));
-    const selected = [...new Set(ids)].slice(0, 6).map((id) => byId.get(id)).filter(Boolean);
-    return res.json({ listings: selected, considered: listings.length });
+    const selected = applyStatedRequirements([...new Set(ids)].slice(0, 6).map((id) => byId.get(id)).filter(Boolean), query);
+    return res.json({ kind: 'matches', listings: selected, considered: listings.length, remaining: Math.max(0, dailyLimit() - used) });
   } catch (error) { next(error); }
 };

@@ -42,7 +42,12 @@ export const deleteUser = async (req, res, next) => {
   if (req.user.id !== req.params.id)
     return next(errorHandler(401, "You can only delete your own account!"));
   try {
+    const ownedListings = await Listing.find({ userRef: req.params.id }).select('_id').lean();
     await Listing.deleteMany({ userRef: req.params.id });
+    if (ownedListings.length) {
+      const ids = ownedListings.map((listing) => listing._id);
+      await User.updateMany({ savedListingIds: { $in: ids } }, { $pull: { savedListingIds: { $in: ids } } });
+    }
     await Inquiry.deleteMany({ $or: [{ ownerRef: req.params.id }, { buyerRef: req.params.id }] });
     await AiUsage.deleteMany({ userRef: req.params.id });
     await User.findByIdAndDelete(req.params.id);

@@ -2,6 +2,7 @@ import Listing from "../models/listing.model.js";
 import { errorHandler } from "../utils/error.js";
 import mongoose from 'mongoose';
 import Inquiry from '../models/inquiry.model.js';
+import User from '../models/user.model.js';
 
 export const getSavedListings = async (req, res, next) => {
   try {
@@ -46,6 +47,7 @@ export const deleteListing = async (req, res, next) => {
     if (req.user.id !== listing.userRef) return next(errorHandler(403, 'You can only delete your own listings.'));
     await Listing.findByIdAndDelete(req.params.id);
     await Inquiry.deleteMany({ listingRef: listing._id });
+    await User.updateMany({ savedListingIds: listing._id }, { $pull: { savedListingIds: listing._id } });
     res.status(200).json("Listing has been deleted!");
   } catch (error) {
     next(error);
